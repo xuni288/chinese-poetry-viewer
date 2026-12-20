@@ -4,6 +4,29 @@
 
 ---
 
+## [v1.8.0] - 2026-12-20 — 双端正确性、收藏保护、原文保真与可复现构建
+
+### 修复与加固 (Fixed & Hardened)
+- **随机筛选不再越过条件回退全库 (`server.mjs`, `PoetryApiServer.kt`)**：Node 与 Android 的 `/api/random` 在带朝代/典籍筛选但无结果时统一返回 `404`，仅无筛选请求允许回退全库；双端共用 `contracts/api-contract.json` 契约用例。
+- **收藏数据保护与备份 (`public/app.js`, `public/index.html`, `public/styles.css`, `MainActivity.kt`)**：
+  - 收藏只保存作品 ID，繁简切换时按当前脚本重新加载，不再固化某一种显示文字。
+  - `localStorage` 写入失败时回滚内存状态并明确提示，不再误报保存成功。
+  - 清空收藏改为 4 秒内二次点击确认；新增 JSON 备份导出与合并导入，Android 端支持保存到下载目录及系统文件选择器。
+- **版本号单一来源 (`version.json`, `scripts/version.mjs`, `scripts/sync-version.mjs`, `scripts/verify-version.mjs`, `android/app/build.gradle.kts`, `MainActivity.kt`)**：Node、前端、Android `BuildConfig` 与 CI 均读取 `version.json`；版本历史强制 `versionCode` 严格递增，当前为 `1.8.0 / 12`。
+- **繁体原文保真 (`scripts/build-db.mjs`, `scripts/text-utils.mjs`, `server.mjs`, `PoetryApiServer.kt`, `public/app.js`)**：
+  - 数据库新增 `source_script` 及标题、作者、词牌、分段、注释、导读、标签、摘要的原文列；仅原始内容为繁体的条目保存原文副本，简体列继续服务筛选与 FTS5 检索。
+  - 当前 358,416 条繁体原文全部保留，31,280 条简体原文不重复存储；数据库由约 321 MB 增至 486.6 MB。
+  - Node 繁体模式直接返回原文；Android API 携带原文对象，前端不再对繁体原文二次转换。
+- **可复现数据构建 (`data-lock.json`, `scripts/data-lock.mjs`, `scripts/verify-data-lock.mjs`, `.github/workflows/build-android.yml`)**：固定上游完整 commit `b8594f81a89752241442f2ce267d6f66f96704ee`；数据库写入与 SQLite 版本无关的确定性内容 SHA-256，并锁定精确统计与繁简来源分布；CI 改为显式 fetch/checkout 锁定提交。
+
+### 测试与发布 (Testing & Release)
+- **数据库安装器 JVM 单测 (`DatabaseInstallerTest.kt`)**：覆盖首次安装、失败保留旧库、成功升级后清理旧库、ready 标记失效和空间不足，共 5 项并全部通过。
+- **双端 API 契约 (`contracts/api-contract.json`, `ApiContractTest.kt`)**：Node 回归与 Android 仪器测试读取同一份随机筛选契约；已在 API 35 模拟器实际执行，2 项全部通过。
+- **签名升级验证 (`scripts/verify-signing-upgrade.mjs`)**：自动比较新旧 APK 的应用 ID、证书 SHA-256 与 `versionCode`；`v1.7.3 → v1.8.0` 验证通过。
+- **发行说明自动化 (`scripts/release-notes.mjs`)**：云端标签发布自动从 CHANGELOG 提取当前版本修改说明并写入 GitHub Release。
+
+---
+
 ## [v1.7.3] - 2026-12-20 — 发布签名、数据库原子升级与完整第三方许可修复
 
 ### 修复与加固 (Fixed & Hardened)

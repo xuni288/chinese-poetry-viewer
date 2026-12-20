@@ -1,6 +1,7 @@
 package io.github.tangfan852.poetry
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -37,8 +38,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -376,7 +380,7 @@ class MainActivity : AppCompatActivity() {
                     indexHtmlTemplate = tpl
                 }
                 serverReadyLatch.await(5, TimeUnit.SECONDS)
-                val bootScript = apiServer?.buildBootPayloadJson(APP_VERSION)
+                val bootScript = apiServer?.buildBootPayloadJson(BuildConfig.VERSION_NAME)
                 val html = if (bootScript != null) {
                     tpl.replace("</head>", "<script>window.__BOOT__=$bootScript;</script></head>")
                 } else {
@@ -458,6 +462,81 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
+    private fun saveTextFile(fileName: String, content: String): Boolean {
+        if (content.length > MAX_BACKUP_CHARS) return false
+        val cleanName = fileName.replace(Regex("[\\\\/:*?\"<>|\\s\\u0000-\\u001F]+"), "_").trim('_', '.')
+            .ifBlank { "chinese-poetry-bookmarks.json" }
+            .let { if (it.endsWith(".json", ignoreCase = true)) it else "$it.json" }
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, cleanName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+                try {
+                    val out = contentResolver.openOutputStream(uri) ?: run {
+                        contentResolver.delete(uri, null, null)
+                        return false
+                    }
+                    out.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    contentResolver.update(uri, values, null, null)
+                    true
+                } catch (_: Exception) {
+                    contentResolver.delete(uri, null, null)
+                    false
+                }
+            } else {
+                val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return false
+                File(dir, cleanName).writeText(content, Charsets.UTF_8)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openTextFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+        }
+        startActivityForResult(intent, REQUEST_OPEN_TEXT_FILE)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_OPEN_TEXT_FILE || resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        executor.execute {
+            try {
+                val output = ByteArrayOutputStream()
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        if (output.size() > MAX_BACKUP_CHARS) throw IOException("Backup file is too large")
+                    }
+                } ?: throw IOException("Unable to open backup file")
+                val text = output.toString(Charsets.UTF_8.name())
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    webView?.evaluateJavascript("window.__importBookmarks && window.__importBookmarks(${JSONObject.quote(text)})", null)
+                }
+            } catch (_: Exception) {
+                runOnUiThread { Toast.makeText(this, "无法读取收藏备份", Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         webView?.onResume()
@@ -489,6 +568,14 @@ class MainActivity : AppCompatActivity() {
         fun copyText(text: String) {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("poem", text))
+        }
+
+        @JavascriptInterface
+        fun saveTextFile(fileName: String, content: String): Boolean = activity.saveTextFile(fileName, content)
+
+        @JavascriptInterface
+        fun openTextFile() {
+            activity.runOnUiThread { activity.openTextFile() }
         }
 
         @JavascriptInterface
@@ -553,11 +640,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun getAppVersion(): String = APP_VERSION
+        fun getAppVersion(): String = BuildConfig.VERSION_NAME
     }
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.7.3"
+        private const val REQUEST_OPEN_TEXT_FILE = 4107
+        private const val MAX_BACKUP_CHARS = 1_000_000
     }
 }

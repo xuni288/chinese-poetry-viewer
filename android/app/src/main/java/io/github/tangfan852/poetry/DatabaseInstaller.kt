@@ -14,20 +14,20 @@ import java.security.MessageDigest
 import java.util.Enumeration
 import java.util.zip.GZIPInputStream
 
-object DatabaseInstaller {
+internal data class ManifestInfo(
+    val version: Int,
+    val dataVersion: String,
+    val upstreamCommit: String,
+    val totalBytes: Long,
+    val sha256: String,
+    val parts: List<String>
+) {
+    val dbName: String get() = "poetry_v${version}_${dataVersion.take(16)}.db"
+    val readyName: String get() = "poetry_v${version}_${dataVersion.take(16)}.ready"
+    val readyToken: String get() = listOf("ready-v1", dataVersion, totalBytes.toString(), sha256).joinToString("\n")
+}
 
-    private data class ManifestInfo(
-        val version: Int,
-        val dataVersion: String,
-        val upstreamCommit: String,
-        val totalBytes: Long,
-        val sha256: String,
-        val parts: List<String>
-    ) {
-        val dbName: String get() = "poetry_v${version}_${dataVersion.take(16)}.db"
-        val readyName: String get() = "poetry_v${version}_${dataVersion.take(16)}.ready"
-        val readyToken: String get() = listOf("ready-v1", dataVersion, totalBytes.toString(), sha256).joinToString("\n")
-    }
+object DatabaseInstaller {
 
     @Volatile
     private var cachedManifest: ManifestInfo? = null
@@ -58,22 +58,23 @@ object DatabaseInstaller {
         ).also { cachedManifest = it }
     }
 
-    /** Fast path: compare the small ready marker and file size, without re-hashing 321 MB on every launch. */
+    /** Fast path: compare the small ready marker and file size, without re-hashing the database on every launch. */
     fun getInstalledDbOrNull(context: Context): File? {
         return try {
             val info = getManifest(context)
             val dbFile = context.getDatabasePath(info.dbName)
             val readyFile = File(dbFile.parentFile ?: context.filesDir, info.readyName)
-            if (
-                readyFile.isFile &&
-                dbFile.isFile &&
-                dbFile.length() == info.totalBytes &&
-                readyFile.readText(Charsets.UTF_8) == info.readyToken
-            ) dbFile else null
+            if (isInstalled(info, dbFile, readyFile)) dbFile else null
         } catch (_: Exception) {
             null
         }
     }
+
+    internal fun isInstalled(info: ManifestInfo, dbFile: File, readyFile: File): Boolean =
+        readyFile.isFile &&
+            dbFile.isFile &&
+            dbFile.length() == info.totalBytes &&
+            readyFile.readText(Charsets.UTF_8) == info.readyToken
 
     fun clearInstalled(context: Context) {
         try {
@@ -102,22 +103,12 @@ object DatabaseInstaller {
             throw IOException("Failed to create database directory: ${parentDir.absolutePath}")
         }
         val readyFile = File(parentDir, info.readyName)
-        val tmpFile = File(parentDir, "${info.dbName}.tmp")
-        val readyTmpFile = File(parentDir, "${info.readyName}.tmp")
-
-        // Keep every previous valid database until the new one is fully verified and committed.
-        tmpFile.delete()
-        readyTmpFile.delete()
-
-        val requiredBytes = info.totalBytes + 32L * 1024L * 1024L
         val availableBytes = try {
             StatFs(parentDir.absolutePath).availableBytes
         } catch (_: Exception) {
             Long.MAX_VALUE
         }
-        if (availableBytes < requiredBytes) {
-            throw InsufficientSpaceException(availableBytes, requiredBytes)
-        }
+        requireSpace(availableBytes, info.totalBytes)
 
         val partEnum = object : Enumeration<InputStream> {
             private var index = 0
@@ -127,13 +118,36 @@ object DatabaseInstaller {
                 return context.assets.open(path, AssetManager.ACCESS_STREAMING)
             }
         }
+        return installVerified(info, dbFile, readyFile, partEnum, onProgress)
+    }
+
+    internal fun requireSpace(availableBytes: Long, totalBytes: Long) {
+        val requiredBytes = totalBytes + 32L * 1024L * 1024L
+        if (availableBytes < requiredBytes) throw InsufficientSpaceException(availableBytes, requiredBytes)
+    }
+
+    /** Pure file/install logic shared by Android and local JVM tests. */
+    internal fun installVerified(
+        info: ManifestInfo,
+        dbFile: File,
+        readyFile: File,
+        parts: Enumeration<InputStream>,
+        onProgress: (writtenBytes: Long, totalBytes: Long) -> Unit
+    ): File {
+        val parentDir = dbFile.parentFile ?: throw IOException("Database has no parent directory")
+        val tmpFile = File(parentDir, "${dbFile.name}.tmp")
+        val readyTmpFile = File(parentDir, "${readyFile.name}.tmp")
+
+        // Keep every previous valid database until the new one is fully verified and committed.
+        tmpFile.delete()
+        readyTmpFile.delete()
 
         var written = 0L
         var lastPct = -1
         val digest = MessageDigest.getInstance("SHA-256")
 
         try {
-            SequenceInputStream(partEnum).use { seqIn ->
+            SequenceInputStream(parts).use { seqIn ->
                 GZIPInputStream(seqIn, 131072).use { gzipIn ->
                     FileOutputStream(tmpFile).use { fos ->
                         val buffer = ByteArray(512 * 1024)

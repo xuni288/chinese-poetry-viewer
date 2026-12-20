@@ -4,11 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { toSimp, toTrad, buildFtsQuery } from './scripts/text-utils.mjs';
+import { getCurrentRelease } from './scripts/version.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DB_PATH = path.join(__dirname, 'data', 'poetry.db');
-const APP_VERSION = '1.7.3';
+const APP_VERSION = getCurrentRelease().version;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -71,29 +72,35 @@ function dedupBioText(raw) {
 }
 
 function formatPoemRow(row, script = 'simp') {
+  const isTrad = script === 'trad';
+  const sourceScript = row.source_script === 'trad' ? 'trad' : 'simp';
+  const useOriginal = isTrad && sourceScript === 'trad';
+  const cvt = (s) => (isTrad && s ? toTrad(s) : s || '');
+  const source = (original, simplified) => (useOriginal && original != null ? original : cvt(simplified));
+  const sourceArray = (original, simplified) =>
+    useOriginal && original ? parseJsonArray(original) : simplified.map(toTrad);
+
   const paragraphs = parseJsonArray(row.paragraphs_s);
   const notes = parseJsonArray(row.notes_s);
   const tags = parseJsonArray(row.tags_s);
-  const isTrad = script === 'trad';
-  const cvt = (s) => (isTrad && s ? toTrad(s) : s || '');
-
   return {
     id: row.id,
     collection: cvt(row.collection),
     collectionKey: row.collection,
     dynasty: cvt(row.dynasty),
     dynastyKey: row.dynasty,
-    title: cvt(row.title_s),
-    author: cvt(row.author_s),
+    title: source(row.title_o, row.title_s),
+    author: source(row.author_o, row.author_s),
     authorKey: row.author_s,
-    rhythmic: cvt(row.rhythmic_s),
+    rhythmic: source(row.rhythmic_o, row.rhythmic_s),
     rhythmicKey: row.rhythmic_s,
-    section: cvt(row.section_s),
-    paragraphs: isTrad ? paragraphs.map(toTrad) : paragraphs,
-    notes: isTrad ? notes.map(toTrad) : notes,
-    prologue: cvt(row.prologue_s),
-    tags: isTrad ? tags.map(toTrad) : tags,
-    preview: cvt(row.preview_s),
+    section: source(row.section_o, row.section_s),
+    paragraphs: isTrad ? sourceArray(row.paragraphs_o, paragraphs) : paragraphs,
+    notes: isTrad ? sourceArray(row.notes_o, notes) : notes,
+    prologue: source(row.prologue_o, row.prologue_s),
+    tags: isTrad ? sourceArray(row.tags_o, tags) : tags,
+    preview: source(row.preview_o, row.preview_s),
+    sourceScript,
     isDuplicateEdition: Boolean(row.is_duplicate_edition),
   };
 }
@@ -156,13 +163,13 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
         dedupProbe: db.prepare('SELECT * FROM poems WHERE id >= ? AND is_duplicate_edition = 0 LIMIT 1'),
         dedupFirst: db.prepare('SELECT * FROM poems WHERE is_duplicate_edition = 0 LIMIT 1'),
         shuimoPrologue: db.prepare(
-          "SELECT prologue_s FROM poems WHERE collection = '水墨唐诗' AND author_s = ? AND title_s = ? AND prologue_s != '' LIMIT 1"
+          "SELECT prologue_s, prologue_o, source_script FROM poems WHERE collection = '水墨唐诗' AND author_s = ? AND title_s = ? AND prologue_s != '' LIMIT 1"
         ),
         authorBios: db.prepare(
           'SELECT name_s, dynasty, bio_s, poem_count FROM authors WHERE name_s = ? ORDER BY poem_count DESC LIMIT 5'
         ),
         relatedPoems: db.prepare(
-          'SELECT id, title_s, author_s, dynasty, collection, rhythmic_s, preview_s FROM poems WHERE author_s = ? AND is_duplicate_edition = 0 AND id != ? LIMIT 6'
+          'SELECT id, title_s, author_s, dynasty, collection, rhythmic_s, preview_s, source_script, title_o, author_o, rhythmic_o, preview_o FROM poems WHERE author_s = ? AND is_duplicate_edition = 0 AND id != ? LIMIT 6'
         ),
       };
     }
@@ -243,7 +250,9 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
     if (!poem.prologue && poemRow.collection === '唐诗三百首') {
       const extra = s.shuimoPrologue.get(poemRow.author_s, poemRow.title_s);
       if (extra?.prologue_s) {
-        poem.prologue = script === 'trad' ? toTrad(extra.prologue_s) : extra.prologue_s;
+        poem.prologue = script === 'trad' && extra.source_script === 'trad' && extra.prologue_o != null
+          ? extra.prologue_o
+          : script === 'trad' ? toTrad(extra.prologue_s) : extra.prologue_s;
       }
     }
     const authorBios = getAuthorBios(poemRow.author_s, poemRow.dynasty, script);
@@ -255,15 +264,19 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
     return {
       poem,
       authorBio: authorBios.find((b) => b.bio) || authorBios[0] || null,
-      relatedPoems: relatedRows.map((r) => ({
-        id: r.id,
-        title: isTrad ? toTrad(r.title_s) : r.title_s,
-        author: isTrad ? toTrad(r.author_s) : r.author_s,
-        dynasty: isTrad ? toTrad(r.dynasty) : r.dynasty,
-        collection: isTrad ? toTrad(r.collection) : r.collection,
-        rhythmic: isTrad ? toTrad(r.rhythmic_s) : r.rhythmic_s,
-        preview: isTrad ? toTrad(r.preview_s) : r.preview_s,
-      })),
+      relatedPoems: relatedRows.map((r) => {
+        const useOriginal = isTrad && r.source_script === 'trad';
+        const source = (original, simplified) => (useOriginal && original != null ? original : isTrad ? toTrad(simplified) : simplified);
+        return {
+          id: r.id,
+          title: source(r.title_o, r.title_s),
+          author: source(r.author_o, r.author_s),
+          dynasty: isTrad ? toTrad(r.dynasty) : r.dynasty,
+          collection: isTrad ? toTrad(r.collection) : r.collection,
+          rhythmic: source(r.rhythmic_o, r.rhythmic_s),
+          preview: source(r.preview_o, r.preview_s),
+        };
+      }),
     };
   }
 
@@ -454,7 +467,7 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
           row = pickFromCollections(ANTHOLOGY_COLS, null, 0);
         }
 
-        if (!row && overview.maxPoemId > 0) {
+        if (!row && !collection && !dynasty && overview.maxPoemId > 0) {
           const probe = Math.floor(Math.random() * overview.maxPoemId) + 1;
           row = s.dedupProbe.get(probe) || s.dedupFirst.get();
         }

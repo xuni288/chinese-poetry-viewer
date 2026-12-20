@@ -35,16 +35,24 @@ export function toTrad(str) {
   return getS2T()(s);
 }
 
-export function cleanAuthorName(raw) {
-  if (!raw) return '佚名';
-  const s = String(raw)
+function stripAuthorNoise(raw) {
+  if (!raw) return '';
+  return String(raw)
     .trim()
     .replace(/^[（(][^）)]{1,12}[）)]\s*/, '')
     .replace(/^[^：:]{1,8}[：:]\s*/, '')
     .replace(/[（(][^）)]*\d{3,4}[^）)]*[）)].*$/, '')
     .replace(/[，。、；：]+$/, '')
     .trim();
+}
+
+export function cleanAuthorName(raw) {
+  const s = stripAuthorNoise(raw);
   return s ? toSimp(s) : '佚名';
+}
+
+export function cleanAuthorNameOriginal(raw) {
+  return stripAuthorNoise(raw) || '佚名';
 }
 
 export function segmentForFts(simplifiedStr) {

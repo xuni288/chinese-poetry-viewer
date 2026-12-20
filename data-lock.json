@@ -1,0 +1,18 @@
+{
+  "upstream": {
+    "repository": "https://github.com/chinese-poetry/chinese-poetry.git",
+    "commit": "b8594f81a89752241442f2ce267d6f66f96704ee"
+  },
+  "database": {
+    "schema": 2,
+    "contentSha256": "767c6bbbb21aa0ac3cfaf10c1d33b26722a417d680e6a892a46084dfc2439063",
+    "totalPrimary": 345771,
+    "totalAll": 389696,
+    "totalAuthors": 13786,
+    "collections": 18,
+    "sourceScript": {
+      "simp": 31280,
+      "trad": 358416
+    }
+  }
+}

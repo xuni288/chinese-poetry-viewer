@@ -1,14 +1,20 @@
 {
   "name": "chinese-poetry-viewer",
-  "version": "1.7.3",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build-db": "node scripts/build-db.mjs",
     "prepare-android": "node scripts/prepare-android-assets.mjs",
+    "sync-version": "node scripts/sync-version.mjs",
+    "verify-version": "node scripts/verify-version.mjs",
     "verify-android": "node scripts/verify-android-assets.mjs",
     "start": "node server.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "verify-bookmarks": "node scripts/verify-bookmarks.mjs",
+    "verify-data": "node scripts/verify-data-lock.mjs",
+    "verify-signing-upgrade": "node scripts/verify-signing-upgrade.mjs",
+    "release-notes": "node scripts/release-notes.mjs"
   },
   "dependencies": {
     "opencc-js": "^1.0.5"

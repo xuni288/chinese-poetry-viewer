@@ -32,11 +32,11 @@
 2. **39 万篇毫秒级全文检索**
    采用**汉字逐字切分 + SQLite FTS5 `unicode61` 无内容索引**，彻底解决传统 `trigram` 索引无法匹配单字（如 `月`）与双字词（如 `明月`）的问题；支持单字、双字、整句及多关键词空格组合检索（如 `李白 明月`、`长安 秋风`）。
 3. **繁简通搜与默认简体策略**
-   建库期与检索期均通过 `opencc-js` 做繁简归一，无论输入繁体还是简体均可精准命中；每次打开默认固定以**简体中文**加载，并支持按需临时切换繁体阅读。
+   建库期与检索期均通过 `opencc-js` 做繁简归一，无论输入繁体还是简体均可精准命中；数据库同时保留上游繁体原文，繁体模式直接显示原文而不再由简体二次回译；每次打开默认固定以**简体中文**加载，并支持按需切换繁体阅读。
 4. **宋刻国风美学、生僻字注音与诗词雅笺导出**
    汲取《几枝》《京墨》《吟诗》等开源佳作意境，内置 **宣纸 / 竹青 / 黛蓝 / 夜读** 四套中国传统色主题与纯矢量水墨远山背景，配有二十四节气岁时栏头、宋刻四角回纹诗笺、朱红金石印章、**纯离线 9,002 生僻字声调注音（一键开关、简繁与横竖排均适配）**、**横排 / 右起左行竖排古籍模式（`writing-mode: vertical-rl`）**、字号缩放、意象飞花令速查、全文复制、纯本地收藏夹，以及离线 **高清「诗词书签雅笺」PNG 生成并直存系统相册**。
 5. **Android 全量离线客户端与内置更新检查**
-   使用 `Kotlin` + `WebView` + Google 官方 `androidx.sqlite:sqlite-bundled`（自带编译启用 FTS5 的原生 SQLite 引擎 + 256 MB `mmap` 只读映射），将 321 MB 全量检索库压缩切分为 `.gzpart` 分片打入 APK。手机首次启动自动流式解压，后续启动**零全表扫描、无遮罩首屏直出（完全断网秒开秒搜）**，并在顶栏内置**「更新」**弹窗，支持一键在线检查新版本直链下载 APK 或直接跳转 GitHub Releases 发布页。
+   使用 `Kotlin` + `WebView` + Google 官方 `androidx.sqlite:sqlite-bundled`（自带编译启用 FTS5 的原生 SQLite 引擎 + 256 MB `mmap` 只读映射），将 486.6 MB 全量检索库压缩切分为 `.gzpart` 分片打入 APK。手机首次启动自动流式解压，后续启动**零全表扫描、无遮罩首屏直出（完全断网秒开秒搜）**，并在顶栏内置**「更新」**弹窗，支持一键在线检查新版本直链下载 APK 或直接跳转 GitHub Releases 发布页。
 
 ---
 
@@ -45,8 +45,8 @@
 ### 方式一：下载云端打包的 Android 全量离线 APK
 
 1. 前往本仓库顶部的 **Releases** 页面（或 **Actions → Build Full Offline Android APK** 最新构建记录底部的 `Artifacts`）。
-2. 下载已签名的 `chinese-poetry-offline-full-vX.Y.Z.apk`（如 `chinese-poetry-offline-full-v1.7.3.apk`）传至安卓手机安装（支持 Android 7.0 / API 24 及以上）；后续更新只需在应用右上角点击 **「更新」** 即可在线检查直链下载新版或一键跳转 GitHub Releases。
-3. 首次打开会花数秒解压约 321 MB 全量离线数据库至手机应用私有存储，完成后即可永久离线使用。
+2. 下载已签名的 `chinese-poetry-offline-full-vX.Y.Z.apk`（如 `chinese-poetry-offline-full-v1.8.0.apk`）传至安卓手机安装（支持 Android 7.0 / API 24 及以上）；后续更新只需在应用右上角点击 **「更新」** 即可在线检查直链下载新版或一键跳转 GitHub Releases。
+3. 首次打开会花数秒解压约 486.6 MB 全量离线数据库至手机应用私有存储，完成后即可永久离线使用。
 
 ### 方式二：电脑本地运行 Web 版
 
@@ -56,8 +56,11 @@
 # 1. 安装依赖
 npm install
 
-# 2. 克隆上游 chinese-poetry 数据仓库至 raw/chinese-poetry
-git clone --depth 1 https://github.com/chinese-poetry/chinese-poetry.git raw/chinese-poetry
+# 2. 按 data-lock.json 固定的上游 commit 获取数据
+git init raw/chinese-poetry
+git -C raw/chinese-poetry remote add origin https://github.com/chinese-poetry/chinese-poetry.git
+git -C raw/chinese-poetry fetch --depth 1 origin b8594f81a89752241442f2ce267d6f66f96704ee
+git -C raw/chinese-poetry checkout --detach FETCH_HEAD
 
 # 3. 构建本地 SQLite + FTS5 全文检索数据库 (data/poetry.db)
 npm run build-db
@@ -74,8 +77,11 @@ npm start
 
 - **固定应用 ID 与证书**：Release 保持 `applicationId = io.github.tangfan852.poetry`，必须使用既有发布密钥库签名；CI 还会核对 APK 证书 SHA-256，证书变化会立即中止发布，确保老版本可以覆盖升级。
 - **必需的 GitHub Secrets**：`ANDROID_KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`。任何一项缺失，Release 构建都会失败，不会再生成临时随机证书。
+- **单一版本清单**：`version.json` 是 Node、前端、Gradle、Android 与 CI 的唯一版本来源；`npm run verify-version` 会校验版本历史、`versionCode` 严格递增及 npm 元数据同步。
+- **锁定上游数据**：`data-lock.json` 固定完整上游 commit、数据库 schema、确定性内容 SHA-256、精确统计和繁简来源分布；`npm run build-db` 在构建前后自动验证，CI 也只 fetch/checkout 锁定提交。
 - **内容寻址数据库**：`manifest.json` 记录 `version = 2`、数据库 SHA-256 形式的 `dataVersion`、完整上游 commit、解压后大小与分片列表。手机端先解压并校验完整哈希，再原子提交数据库与 ready 标记；升级失败会保留原有可用数据库。
-- **本地复核**：执行 `npm run prepare-android && npm run verify-android`，可重新解压全部 Android 分片并校验数据库哈希、上游 commit 与许可资产。
+- **本地复核**：执行 `npm run verify-data`、`npm run verify`、`npm run verify-bookmarks`、`npm run prepare-android && npm run verify-android`；Android JVM 单测使用 `gradle -p android :app:testReleaseUnitTest`，签名升级可设置 `CURRENT_APK`、`PREVIOUS_APK`、`ANDROID_HOME`、`JAVA_HOME` 后执行 `npm run verify-signing-upgrade`。
+- **发行说明**：标签发布时由 `scripts/release-notes.mjs` 从 `CHANGELOG.md` 自动提取当前版本修改与功能说明，写入对应 GitHub Release。
 
 ---
 

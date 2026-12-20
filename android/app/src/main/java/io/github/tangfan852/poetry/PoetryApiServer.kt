@@ -79,7 +79,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
                     path == "/api/search" -> handleSearch(uri, startNs)
                     path.startsWith("/api/poems/") -> {
                         val id = path.removePrefix("/api/poems/").toIntOrNull()
-                        if (id == null) jsonError(400, "Invalid poem ID") else handlePoemById(id)
+                        if (id == null) jsonError(400, "Invalid poem ID") else handlePoemById(id, uri.getQueryParameter("script") == "trad")
                     }
                     path == "/api/random" -> handleRandom(uri)
                     path == "/api/authors" -> handleAuthors(uri, startNs)
@@ -164,7 +164,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         return null
     }
 
-    private fun buildRecommendationObj(genre: String, pool: String, excludeSet: Set<Int>): JSONObject? {
+    private fun buildRecommendationObj(genre: String, pool: String, excludeSet: Set<Int>, includeOriginal: Boolean = false): JSONObject? {
         val pickedGenre = if (genre == "any") (if (Random.nextBoolean()) "shi" else "ci") else genre
         var row: PoemRow? = when {
             pool == "all" ->
@@ -182,7 +182,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val finalRow = row ?: return null
 
         val isCi = pickedGenre == "ci" || finalRow.rhythmic.isNotEmpty() || CI_COLLECTIONS.contains(finalRow.collection)
-        return buildPoemDetailJson(finalRow)
+        return buildPoemDetailJson(finalRow, includeOriginal)
             .put("genre", if (isCi) "ci" else "shi")
             .put("genreLabel", if (isCi) "词" else "诗")
             .put("pool", pool)
@@ -196,14 +196,14 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         (uri.getQueryParameter("exclude") ?: "").split(',').take(40).forEach { token ->
             token.trim().toIntOrNull()?.let { if (it > 0) excludeSet.add(it) }
         }
-        val payload = buildRecommendationObj(genre, pool, excludeSet)
+        val payload = buildRecommendationObj(genre, pool, excludeSet, uri.getQueryParameter("script") == "trad")
             ?: return jsonError(404, "No recommendation available")
         return jsonResponse(200, payload.toString())
     }
 
-    private fun handlePoemById(id: Int): WebResourceResponse {
+    private fun handlePoemById(id: Int, includeOriginal: Boolean): WebResourceResponse {
         val row = getPoemById(id) ?: return jsonError(404, "Poem not found")
-        return jsonResponse(200, buildPoemDetailJson(row).toString())
+        return jsonResponse(200, buildPoemDetailJson(row, includeOriginal).toString())
     }
 
     private fun handleRandom(uri: Uri): WebResourceResponse {
@@ -232,7 +232,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             row = pickFromCollections(ANTHOLOGY_COLS, emptySet(), 0)
         }
 
-        if (row == null && maxPoemId > 0) {
+        if (row == null && collection.isEmpty() && dynasty.isEmpty() && maxPoemId > 0) {
             val probe = Random.nextInt(maxPoemId) + 1
             withStmt("SELECT $POEM_COLS FROM poems p WHERE p.id >= ? AND p.is_duplicate_edition = 0 LIMIT 1") { stmt ->
                 stmt.bindLong(1, probe.toLong())
@@ -246,7 +246,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         }
 
         val finalRow = row ?: return jsonError(404, "No poems available")
-        return jsonResponse(200, buildPoemDetailJson(finalRow).toString())
+        return jsonResponse(200, buildPoemDetailJson(finalRow, uri.getQueryParameter("script") == "trad").toString())
     }
 
     private fun handleSearch(uri: Uri, startNs: Long): WebResourceResponse {
@@ -260,6 +260,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val page = max(1, min(1_000_000, uri.getQueryParameter("page")?.toIntOrNull() ?: 1))
         val pageSize = min(50, max(1, uri.getQueryParameter("pageSize")?.toIntOrNull() ?: 20))
         val offset = (page - 1L) * pageSize.toLong()
+        val includeOriginal = uri.getQueryParameter("script") == "trad"
 
         val dedupOnly = collection.isEmpty() && !includeEditions
         val conds = ArrayList<String>()
@@ -304,7 +305,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
                 "SELECT $POEM_COLS FROM poems_fts JOIN poems p ON p.id = poems_fts.rowid WHERE $whereClause $orderClause LIMIT ? OFFSET ?",
                 listArgs
             ) { stmt ->
-                while (stmt.step()) itemsArr.put(poemRowToJson(readPoemRow(stmt)))
+                while (stmt.step()) itemsArr.put(poemRowToJson(readPoemRow(stmt), includeOriginal))
             }
 
             val rawCount = queryCount(
@@ -318,7 +319,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             val listArgs = ArrayList<Any>(params).apply { add(pageSize.toLong()); add(offset) }
 
             withBoundStmt("SELECT $POEM_COLS FROM poems p $whereSql ORDER BY p.id ASC LIMIT ? OFFSET ?", listArgs) { stmt ->
-                while (stmt.step()) itemsArr.put(poemRowToJson(readPoemRow(stmt)))
+                while (stmt.step()) itemsArr.put(poemRowToJson(readPoemRow(stmt), includeOriginal))
             }
 
             total = when {
@@ -397,17 +398,27 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         )
     }
 
-    private fun buildPoemDetailJson(row: PoemRow): JSONObject {
-        val poemObj = poemRowToJson(row)
+    private fun buildPoemDetailJson(row: PoemRow, includeOriginal: Boolean): JSONObject {
+        val poemObj = poemRowToJson(row, includeOriginal)
         if (row.prologue.isEmpty() && row.collection == "唐诗三百首") {
             withStmt(
-                "SELECT prologue_s FROM poems WHERE collection = '水墨唐诗' AND author_s = ? AND title_s = ? AND prologue_s != '' LIMIT 1"
+                "SELECT prologue_s, prologue_o, source_script FROM poems WHERE collection = '水墨唐诗' AND author_s = ? AND title_s = ? AND prologue_s != '' LIMIT 1"
             ) { stmt ->
                 stmt.bindText(1, row.author)
                 stmt.bindText(2, row.title)
                 if (stmt.step()) {
                     val extra = stmt.getText(0)
-                    if (extra.isNotEmpty()) poemObj.put("prologue", extra)
+                    val extraOriginal = nullableText(stmt, 1)
+                    if (extra.isNotEmpty()) {
+                        val original = if (includeOriginal && stmt.getText(2) == "trad") extraOriginal else null
+                        poemObj.put("prologue", original ?: extra)
+                        if (original != null) {
+                            val originalObj = poemObj.optJSONObject("original") ?: JSONObject()
+                            originalObj.put("prologue", original)
+                            poemObj.put("original", originalObj)
+                            poemObj.put("sourceScript", "trad")
+                        }
+                    }
                 }
             }
         }
@@ -415,21 +426,32 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val relatedArr = JSONArray()
         if (row.author.isNotEmpty() && row.author != "佚名" && row.author != "无名氏") {
             withStmt(
-                "SELECT id, title_s, author_s, dynasty, collection, rhythmic_s, preview_s FROM poems WHERE author_s = ? AND is_duplicate_edition = 0 AND id != ? LIMIT 6"
+                "SELECT id, title_s, author_s, dynasty, collection, rhythmic_s, preview_s, source_script, title_o, author_o, rhythmic_o, preview_o FROM poems WHERE author_s = ? AND is_duplicate_edition = 0 AND id != ? LIMIT 6"
             ) { stmt ->
                 stmt.bindText(1, row.author)
                 stmt.bindLong(2, row.id.toLong())
                 while (stmt.step()) {
-                    relatedArr.put(
-                        JSONObject()
-                            .put("id", stmt.getLong(0).toInt())
-                            .put("title", stmt.getText(1))
-                            .put("author", stmt.getText(2))
-                            .put("dynasty", stmt.getText(3))
-                            .put("collection", stmt.getText(4))
-                            .put("rhythmic", stmt.getText(5))
-                            .put("preview", stmt.getText(6))
-                    )
+                    val sourceScript = stmt.getText(7)
+                    val related = JSONObject()
+                        .put("id", stmt.getLong(0).toInt())
+                        .put("title", stmt.getText(1))
+                        .put("author", stmt.getText(2))
+                        .put("dynasty", stmt.getText(3))
+                        .put("collection", stmt.getText(4))
+                        .put("rhythmic", stmt.getText(5))
+                        .put("preview", stmt.getText(6))
+                        .put("sourceScript", sourceScript)
+                    if (includeOriginal && sourceScript == "trad") {
+                        related.put(
+                            "original",
+                            JSONObject()
+                                .put("title", nullableText(stmt, 8) ?: stmt.getText(1))
+                                .put("author", nullableText(stmt, 9) ?: stmt.getText(2))
+                                .put("rhythmic", nullableText(stmt, 10) ?: stmt.getText(5))
+                                .put("preview", nullableText(stmt, 11) ?: stmt.getText(6))
+                        )
+                    }
+                    relatedArr.put(related)
                 }
             }
         }
@@ -489,27 +511,58 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         prologue = stmt.getText(9),
         tagsJson = stmt.getText(10),
         preview = stmt.getText(11),
-        isDuplicate = stmt.getLong(12) != 0L
+        isDuplicate = stmt.getLong(12) != 0L,
+        sourceScript = stmt.getText(13),
+        titleOriginal = nullableText(stmt, 14),
+        authorOriginal = nullableText(stmt, 15),
+        rhythmicOriginal = nullableText(stmt, 16),
+        sectionOriginal = nullableText(stmt, 17),
+        paragraphsOriginalJson = nullableText(stmt, 18),
+        notesOriginalJson = nullableText(stmt, 19),
+        prologueOriginal = nullableText(stmt, 20),
+        tagsOriginalJson = nullableText(stmt, 21),
+        previewOriginal = nullableText(stmt, 22)
     )
 
-    private fun poemRowToJson(row: PoemRow) = JSONObject()
-        .put("id", row.id)
-        .put("collection", row.collection)
-        .put("collectionKey", row.collection)
-        .put("dynasty", row.dynasty)
-        .put("dynastyKey", row.dynasty)
-        .put("title", row.title)
-        .put("author", row.author)
-        .put("authorKey", row.author)
-        .put("rhythmic", row.rhythmic)
-        .put("rhythmicKey", row.rhythmic)
-        .put("section", row.section)
-        .put("paragraphs", safeJsonArray(row.paragraphsJson))
-        .put("notes", safeJsonArray(row.notesJson))
-        .put("prologue", row.prologue)
-        .put("tags", safeJsonArray(row.tagsJson))
-        .put("preview", row.preview)
-        .put("isDuplicateEdition", row.isDuplicate)
+    private fun nullableText(stmt: SQLiteStatement, index: Int): String? = if (stmt.isNull(index)) null else stmt.getText(index)
+
+    private fun poemRowToJson(row: PoemRow, includeOriginal: Boolean): JSONObject {
+        val json = JSONObject()
+            .put("id", row.id)
+            .put("collection", row.collection)
+            .put("collectionKey", row.collection)
+            .put("dynasty", row.dynasty)
+            .put("dynastyKey", row.dynasty)
+            .put("title", row.title)
+            .put("author", row.author)
+            .put("authorKey", row.author)
+            .put("rhythmic", row.rhythmic)
+            .put("rhythmicKey", row.rhythmic)
+            .put("section", row.section)
+            .put("paragraphs", safeJsonArray(row.paragraphsJson))
+            .put("notes", safeJsonArray(row.notesJson))
+            .put("prologue", row.prologue)
+            .put("tags", safeJsonArray(row.tagsJson))
+            .put("preview", row.preview)
+            .put("sourceScript", row.sourceScript)
+            .put("isDuplicateEdition", row.isDuplicate)
+        if (includeOriginal && row.sourceScript == "trad") {
+            json.put(
+                "original",
+                JSONObject()
+                    .put("title", row.titleOriginal ?: row.title)
+                    .put("author", row.authorOriginal ?: row.author)
+                    .put("rhythmic", row.rhythmicOriginal ?: row.rhythmic)
+                    .put("section", row.sectionOriginal ?: row.section)
+                    .put("paragraphs", safeJsonArray(row.paragraphsOriginalJson ?: row.paragraphsJson))
+                    .put("notes", safeJsonArray(row.notesOriginalJson ?: row.notesJson))
+                    .put("prologue", row.prologueOriginal ?: row.prologue)
+                    .put("tags", safeJsonArray(row.tagsOriginalJson ?: row.tagsJson))
+                    .put("preview", row.previewOriginal ?: row.preview)
+            )
+        }
+        return json
+    }
 
     private fun safeJsonArray(raw: String): JSONArray =
         if (raw.isEmpty()) JSONArray() else try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
@@ -556,14 +609,24 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val prologue: String,
         val tagsJson: String,
         val preview: String,
-        val isDuplicate: Boolean
+        val isDuplicate: Boolean,
+        val sourceScript: String,
+        val titleOriginal: String?,
+        val authorOriginal: String?,
+        val rhythmicOriginal: String?,
+        val sectionOriginal: String?,
+        val paragraphsOriginalJson: String?,
+        val notesOriginalJson: String?,
+        val prologueOriginal: String?,
+        val tagsOriginalJson: String?,
+        val previewOriginal: String?
     )
 
     private data class FtsBuildResult(val matchExpr: String, val terms: List<String>, val isSingleChar: Boolean)
 
     companion object {
         private const val POEM_COLS =
-            "p.id, p.collection, p.dynasty, p.title_s, p.author_s, p.rhythmic_s, p.section_s, p.paragraphs_s, p.notes_s, p.prologue_s, p.tags_s, p.preview_s, p.is_duplicate_edition"
+            "p.id, p.collection, p.dynasty, p.title_s, p.author_s, p.rhythmic_s, p.section_s, p.paragraphs_s, p.notes_s, p.prologue_s, p.tags_s, p.preview_s, p.is_duplicate_edition, p.source_script, p.title_o, p.author_o, p.rhythmic_o, p.section_o, p.paragraphs_o, p.notes_o, p.prologue_o, p.tags_o, p.preview_o"
 
         private val SHI_FEATURED_COLS = listOf("唐诗三百首", "水墨唐诗", "曹操诗集", "诗经")
         private val CI_CORE_COLS = listOf("宋词三百首", "南唐二主词", "纳兰性德")

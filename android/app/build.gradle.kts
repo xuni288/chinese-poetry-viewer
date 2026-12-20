@@ -1,9 +1,15 @@
+import groovy.json.JsonSlurper
 import java.io.File
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val versionManifest = JsonSlurper().parse(File(rootProject.projectDir.parentFile, "version.json")) as Map<*, *>
+val currentRelease = (versionManifest["releases"] as List<*>).last() as Map<*, *>
+val currentVersionName = requireNotNull(currentRelease["version"]) as String
+val currentVersionCode = (requireNotNull(currentRelease["versionCode"]) as Number).toInt()
 
 android {
     namespace = "io.github.tangfan852.poetry"
@@ -13,8 +19,13 @@ android {
         applicationId = "io.github.tangfan852.poetry"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.7.3"
+        versionCode = currentVersionCode
+        versionName = currentVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    sourceSets {
+        getByName("androidTest").assets.srcDir("../../contracts")
     }
 
     signingConfigs {
@@ -38,6 +49,10 @@ android {
             // Release builds must never silently fall back to a debug or temporary certificate.
             signingConfig = signingConfigs.getByName("releaseSign")
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     androidResources {
@@ -67,4 +82,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.sqlite:sqlite:2.5.0")
     implementation("androidx.sqlite:sqlite-bundled:2.5.0")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

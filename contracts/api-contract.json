@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "name": "random-impossible-filter",
+      "path": "/api/random?collection=%E8%AF%97%E7%BB%8F&dynasty=%E5%94%90",
+      "status": 404
+    },
+    {
+      "name": "random-collection-filter",
+      "path": "/api/random?collection=%E8%AF%97%E7%BB%8F",
+      "status": 200,
+      "poem": {
+        "collection": "诗经"
+      }
+    },
+    {
+      "name": "random-dynasty-filter",
+      "path": "/api/random?collection=%E5%85%A8%E5%94%90%E8%AF%97&dynasty=%E5%94%90",
+      "status": 200,
+      "poem": {
+        "collection": "全唐诗",
+        "dynasty": "唐"
+      }
+    }
+  ]
+}

@@ -1122,6 +1122,7 @@ mark {
 .directory-view { display: flex; flex-direction: column; gap: 14px; }
 .directory-toolbar { border-radius: 12px; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .directory-search-box { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; flex: 1; }
+.bookmark-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .directory-search-box input { min-width: min(100%, 220px); flex: 1; max-width: 420px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-solid); }
 .directory-search-box select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-solid); }
 .section-heading { margin: 0; font-size: 1.08rem; }

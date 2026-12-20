@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 import { createPoetryServer } from '../server.mjs';
+import { getCurrentRelease } from './version.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.resolve(__dirname, '..', 'data', 'poetry.db');
+const API_CONTRACT = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'contracts', 'api-contract.json'), 'utf8'));
 
 const server = createPoetryServer(DB_PATH);
 
@@ -19,12 +23,15 @@ async function getJson(pathname) {
 }
 
 try {
-  // 1. Stats
+  // 1. Stats and runtime version from the single version manifest
   const stats = await getJson('/api/stats');
   console.log(`Stats: primary=${stats.totalPrimary}, all=${stats.totalAll}, authors=${stats.totalAuthors}, collections=${stats.collections.length}`);
   assert.ok(stats.totalPrimary > 330000, `Expected >330000 primary works, got ${stats.totalPrimary}`);
   assert.ok(stats.totalAll > 370000, `Expected >370000 total rows, got ${stats.totalAll}`);
   assert.ok(stats.collections.length === 18, `Expected 18 collections, got ${stats.collections.length}`);
+  const home = await fetch(`${BASE}/`);
+  const homeHtml = await home.text();
+  assert.ok(homeHtml.includes(`"version":"${getCurrentRelease().version}"`), 'Boot payload must use version.json');
 
   // 2. Bundled license notices must be readable offline
   for (const [licensePath, marker] of [
@@ -75,19 +82,34 @@ try {
   console.log(`Search "关关雎鸠": first=${shijing.items[0]?.title} (${shijing.items[0]?.collection})`);
   assert.ok(shijing.items.some((p) => p.collection === '诗经'), 'Expected 诗经 result');
 
-  // 8. Poem detail in Traditional Chinese
+  // 8. Poem detail in Traditional Chinese must come from the preserved source text
   const detailTrad = await getJson(`/api/poems/${jys.items[0].id}?script=trad`);
   console.log(`Detail trad: ${detailTrad.poem.title} | ${detailTrad.poem.paragraphs[0]}`);
-  assert.ok(detailTrad.poem.paragraphs.join('').includes('舉頭望明月') || detailTrad.poem.paragraphs.join('').includes('靜夜思') || detailTrad.poem.title.includes('靜夜思'));
+  const sourceDb = new DatabaseSync(DB_PATH, { readOnly: true });
+  const sourceRow = sourceDb.prepare('SELECT source_script, paragraphs_o FROM poems WHERE id = ?').get(jys.items[0].id);
+  sourceDb.close();
+  assert.equal(sourceRow.source_script, 'trad');
+  assert.deepEqual(detailTrad.poem.paragraphs, JSON.parse(sourceRow.paragraphs_o), 'Traditional display must use preserved source text');
+  assert.equal(detailTrad.poem.sourceScript, 'trad');
 
   // 9. Authors directory: 苏轼
   const sushi = await getJson('/api/authors?q=' + encodeURIComponent('苏轼'));
   console.log(`Author "苏轼": count=${sushi.items[0]?.poemCount}, bioLen=${sushi.items[0]?.bio?.length}`);
   assert.ok(sushi.items.some((a) => a.name === '苏轼' && a.poemCount > 2000 && a.bio.length > 50));
 
-  // 10. Random poem
+  // 10. Random poem: shared Node/Android contract; filters must never fall back to the full database
   const rnd = await getJson('/api/random?mode=featured');
   assert.ok(rnd.poem && rnd.poem.id > 0 && rnd.poem.paragraphs.length > 0);
+  for (const contract of API_CONTRACT.cases) {
+    const res = await fetch(`${BASE}${contract.path}`);
+    assert.equal(res.status, contract.status, `${contract.name}: unexpected status`);
+    if (contract.poem) {
+      const data = await res.json();
+      for (const [field, expected] of Object.entries(contract.poem)) {
+        assert.equal(data.poem[field], expected, `${contract.name}: unexpected poem.${field}`);
+      }
+    }
+  }
 
   // 11. Recommend endpoint (any / shi / ci + exclude + bio dedup)
   const recAny = await getJson('/api/recommend?genre=any');

@@ -19,7 +19,7 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.7.3';
+  '未知版本';
 
 const state = {
   view: 'recommend',
@@ -260,7 +260,10 @@ function loadPrefs() {
   try {
     const arr = JSON.parse(localStorage.getItem(BOOKMARK_KEY) || '[]');
     if (Array.isArray(arr)) {
-      for (const item of arr) if (item?.id) state.bookmarks.set(item.id, item);
+      for (const item of arr) {
+        const id = Number(item?.id);
+        if (Number.isInteger(id) && id > 0) state.bookmarks.set(id, { id });
+      }
     }
   } catch { /* ignore */ }
 }
@@ -286,10 +289,13 @@ function syncBookmarkCount() {
 }
 
 function saveBookmarks() {
+  syncBookmarkCount();
   try {
     localStorage.setItem(BOOKMARK_KEY, JSON.stringify(Array.from(state.bookmarks.values())));
-  } catch { /* ignore */ }
-  syncBookmarkCount();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let toastTimer = null;
@@ -318,24 +324,30 @@ function getAndroidS2T() {
 function convertPayloadToTrad(data, s2t) {
   if (!data || typeof data !== 'object') return data;
   const cvt = (v) => (v ? s2t(String(v)) : v || '');
-  const cvtPoem = (p) => ({
-    ...p,
-    collectionKey: p.collectionKey || p.collection,
-    dynastyKey: p.dynastyKey || p.dynasty,
-    authorKey: p.authorKey || p.author,
-    rhythmicKey: p.rhythmicKey || p.rhythmic,
-    collection: cvt(p.collection),
-    dynasty: cvt(p.dynasty),
-    title: cvt(p.title),
-    author: cvt(p.author),
-    rhythmic: cvt(p.rhythmic),
-    section: cvt(p.section),
-    prologue: cvt(p.prologue),
-    preview: cvt(p.preview),
-    paragraphs: Array.isArray(p.paragraphs) ? p.paragraphs.map(cvt) : [],
-    notes: Array.isArray(p.notes) ? p.notes.map(cvt) : [],
-    tags: Array.isArray(p.tags) ? p.tags.map(cvt) : [],
-  });
+  const source = (p, field) => (p.sourceScript === 'trad' && p.original?.[field] != null ? p.original[field] : cvt(p[field]));
+  const sourceArray = (p, field) =>
+    p.sourceScript === 'trad' && Array.isArray(p.original?.[field]) ? p.original[field] : (p[field] || []).map(cvt);
+  const cvtPoem = (p) => {
+    const { original, ...rest } = p;
+    return {
+      ...rest,
+      collectionKey: p.collectionKey || p.collection,
+      dynastyKey: p.dynastyKey || p.dynasty,
+      authorKey: p.authorKey || p.author,
+      rhythmicKey: p.rhythmicKey || p.rhythmic,
+      collection: cvt(p.collection),
+      dynasty: cvt(p.dynasty),
+      title: source(p, 'title'),
+      author: source(p, 'author'),
+      rhythmic: source(p, 'rhythmic'),
+      section: source(p, 'section'),
+      prologue: source(p, 'prologue'),
+      preview: source(p, 'preview'),
+      paragraphs: sourceArray(p, 'paragraphs'),
+      notes: sourceArray(p, 'notes'),
+      tags: sourceArray(p, 'tags'),
+    };
+  };
   const cvtBio = (b) => ({
     ...b,
     nameKey: b.nameKey || b.name,
@@ -349,15 +361,18 @@ function convertPayloadToTrad(data, s2t) {
   if (data.genreLabel) data.genreLabel = cvt(data.genreLabel);
   if (data.authorBio) data.authorBio = cvtBio(data.authorBio);
   if (Array.isArray(data.relatedPoems)) {
-    data.relatedPoems = data.relatedPoems.map((r) => ({
-      ...r,
-      title: cvt(r.title),
-      author: cvt(r.author),
-      dynasty: cvt(r.dynasty),
-      collection: cvt(r.collection),
-      rhythmic: cvt(r.rhythmic),
-      preview: cvt(r.preview),
-    }));
+    data.relatedPoems = data.relatedPoems.map((r) => {
+      const { original, ...rest } = r;
+      return {
+        ...rest,
+        title: source(r, 'title'),
+        author: source(r, 'author'),
+        dynasty: cvt(r.dynasty),
+        collection: cvt(r.collection),
+        rhythmic: source(r, 'rhythmic'),
+        preview: source(r, 'preview'),
+      };
+    });
   }
   if (Array.isArray(data.items)) {
     data.items = data.items.map((item) => (Array.isArray(item.paragraphs) ? cvtPoem(item) : cvtBio(item)));
@@ -1043,26 +1058,20 @@ async function runSearch() {
   });
 }
 
-function toggleBookmark(id, poem) {
-  if (state.bookmarks.has(id)) {
-    state.bookmarks.delete(id);
-    showToast('已移出收藏');
-  } else if (poem) {
-    state.bookmarks.set(id, {
-      id: poem.id,
-      title: poem.title,
-      author: poem.author,
-      authorKey: poem.authorKey || poem.author,
-      dynasty: poem.dynasty,
-      collection: poem.collection,
-      rhythmic: poem.rhythmic || '',
-      section: poem.section || '',
-      preview: poem.preview || (poem.paragraphs || []).slice(0, 3).join(' '),
-      tags: poem.tags || [],
-    });
-    showToast('已加入本地收藏');
+function toggleBookmark(id) {
+  if (!Number.isInteger(id) || id <= 0) return;
+  const wasSaved = state.bookmarks.has(id);
+  if (wasSaved) state.bookmarks.delete(id);
+  else state.bookmarks.set(id, { id });
+
+  if (!saveBookmarks()) {
+    if (wasSaved) state.bookmarks.set(id, { id });
+    else state.bookmarks.delete(id);
+    syncBookmarkCount();
+    showToast('收藏保存失败，本地存储不可用或空间不足');
+  } else {
+    showToast(wasSaved ? '已移出收藏' : '已加入本地收藏');
   }
-  saveBookmarks();
   updateReaderBookmarkBtn();
   updateRecBookmarkBtn();
 }
@@ -1211,11 +1220,110 @@ function renderRhythmics() {
     .join('');
 }
 
-function renderBookmarksView() {
-  const items = Array.from(state.bookmarks.values());
-  $('bookmark-grid').innerHTML = items.length
-    ? items.map((p) => renderPoemCardHtml(p, [])).join('')
-    : '<div class="empty-state">暂无收藏。阅读任意诗词时点击“☆ 收藏”即可保存到本地。</div>';
+let bookmarkRenderSeq = 0;
+async function renderBookmarksView() {
+  const ids = Array.from(state.bookmarks.keys());
+  const grid = $('bookmark-grid');
+  if (!ids.length) {
+    grid.innerHTML = '<div class="empty-state">暂无收藏。阅读任意诗词时点击“☆ 收藏”即可保存到本地。</div>';
+    return;
+  }
+
+  const seq = ++bookmarkRenderSeq;
+  grid.innerHTML = '<div class="empty-state">正在加载收藏…</div>';
+  const poems = await Promise.all(ids.map(async (id) => {
+    try {
+      return (await fetchJson(`/api/poems/${id}?script=${state.script}`)).poem;
+    } catch {
+      return null;
+    }
+  }));
+  if (seq !== bookmarkRenderSeq) return;
+
+  const available = poems.filter(Boolean);
+  const missing = ids.filter((id, index) => !poems[index]);
+  grid.innerHTML =
+    available.map((poem) => renderPoemCardHtml(poem, [])).join('') +
+    missing.map((id) => `<article class="poem-card"><h3>作品 #${id}</h3><p>当前数据库未收录此作品，可移出收藏。</p><button type="button" class="star-btn is-saved" data-bookmark-id="${id}" aria-label="移出收藏">★</button></article>`).join('');
+}
+
+function exportBookmarks() {
+  const content = JSON.stringify({
+    format: 'chinese-poetry-bookmarks',
+    version: 1,
+    appVersion: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    poems: Array.from(state.bookmarks.keys()).map((id) => ({ id })),
+  }, null, 2);
+  const fileName = `chinese-poetry-bookmarks-${new Date().toISOString().slice(0, 10)}.json`;
+
+  if (IS_ANDROID && typeof window.AndroidBridge?.saveTextFile === 'function') {
+    showToast(window.AndroidBridge.saveTextFile(fileName, content) ? '备份已保存到下载目录' : '备份保存失败');
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function importBookmarksFromText(text) {
+  try {
+    if (String(text || '').length > 1_000_000) throw new Error('backup too large');
+    const data = JSON.parse(text);
+    const entries = Array.isArray(data) ? data : data?.poems;
+    if (!Array.isArray(entries)) throw new Error('invalid backup');
+    const ids = Array.from(new Set(entries.map((entry) => Number(entry?.id ?? entry)).filter((id) => Number.isInteger(id) && id > 0)));
+    if (!ids.length) throw new Error('empty backup');
+
+    const previous = new Map(state.bookmarks);
+    ids.forEach((id) => state.bookmarks.set(id, { id }));
+    if (!saveBookmarks()) {
+      state.bookmarks = previous;
+      syncBookmarkCount();
+      showToast('导入失败，本地存储不可用或空间不足');
+      return;
+    }
+    const added = state.bookmarks.size - previous.size;
+    renderBookmarksView();
+    showToast(added > 0 ? `已导入 ${added} 篇收藏` : '备份中的收藏均已存在');
+  } catch {
+    showToast('导入失败：不是有效的收藏备份');
+  }
+}
+
+window.__importBookmarks = importBookmarksFromText;
+
+let clearBookmarksArmedUntil = 0;
+let clearTimer = null;
+function clearBookmarksWithConfirmation(btn) {
+  if (!state.bookmarks.size) return;
+  if (Date.now() < clearBookmarksArmedUntil) {
+    const previous = new Map(state.bookmarks);
+    state.bookmarks.clear();
+    if (!saveBookmarks()) {
+      state.bookmarks = previous;
+      syncBookmarkCount();
+      renderBookmarksView();
+      showToast('清空失败，本地存储不可用或空间不足');
+      return;
+    }
+    clearArmedUntilReset(btn);
+    renderBookmarksView();
+    showToast('已清空本地收藏');
+    return;
+  }
+  clearBookmarksArmedUntil = Date.now() + 4000;
+  btn.textContent = '再次点击确认清空';
+  clearTimeout(clearTimer);
+  clearTimer = setTimeout(() => clearArmedUntilReset(btn), 4000);
+}
+
+function clearArmedUntilReset(btn) {
+  clearBookmarksArmedUntil = 0;
+  btn.textContent = '清空收藏';
 }
 
 function switchView(view) {
@@ -1587,6 +1695,7 @@ function initEvents() {
       if (state.featuredPoem) await loadFeaturedPoem('featured');
       if (state.view === 'search') await runSearch();
       if (state.view === 'authors') await loadAuthorsDirectory();
+      if (state.view === 'bookmarks') await renderBookmarksView();
       if (state.currentReader && $('reader-dialog').open) await openReaderById(state.currentReader.poem.id);
     });
   });
@@ -1689,12 +1798,25 @@ function initEvents() {
     loadAuthorsDirectory();
   });
 
-  $('btn-clear-bookmarks').addEventListener('click', () => {
-    if (!state.bookmarks.size) return;
-    state.bookmarks.clear();
-    saveBookmarks();
-    renderBookmarksView();
-    showToast('已清空本地收藏');
+  $('btn-clear-bookmarks').addEventListener('click', (e) => clearBookmarksWithConfirmation(e.currentTarget));
+
+  $('btn-export-bookmarks').addEventListener('click', exportBookmarks);
+  $('btn-import-bookmarks').addEventListener('click', () => {
+    if (IS_ANDROID && typeof window.AndroidBridge?.openTextFile === 'function') {
+      window.AndroidBridge.openTextFile();
+    } else {
+      $('bookmark-import-input').click();
+    }
+  });
+  $('bookmark-import-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      showToast('导入失败：备份文件过大');
+      return;
+    }
+    importBookmarksFromText(await file.text());
   });
 
   $('font-dec-btn').addEventListener('click', () => { state.fontScale = Math.max(0.95, Number((state.fontScale - 0.1).toFixed(2))); savePrefs(); applyReaderLayout(); });

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { toSimp, cleanAuthorName, segmentForFts } from './text-utils.mjs';
+import { toSimp, cleanAuthorName, cleanAuthorNameOriginal, segmentForFts } from './text-utils.mjs';
+import { verifyDatabase, verifyUpstream } from './data-lock.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -15,6 +17,7 @@ if (!fs.existsSync(RAW_DIR)) {
   console.error(`Dataset directory not found: ${RAW_DIR}`);
   process.exit(1);
 }
+verifyUpstream();
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 for (const p of [TMP_DB_PATH, `${TMP_DB_PATH}-wal`, `${TMP_DB_PATH}-shm`]) {
@@ -22,6 +25,8 @@ for (const p of [TMP_DB_PATH, `${TMP_DB_PATH}-wal`, `${TMP_DB_PATH}-shm`]) {
 }
 
 const SEP = '\u0000';
+const contentHash = crypto.createHash('sha256');
+const hashRecord = (type, values) => contentHash.update(`${type}\u0001${JSON.stringify(values)}\n`);
 
 function readJson(relPath) {
   const full = path.join(RAW_DIR, relPath);
@@ -94,6 +99,16 @@ db.exec(`
     prologue_s TEXT NOT NULL DEFAULT '',
     tags_s TEXT NOT NULL DEFAULT '[]',
     preview_s TEXT NOT NULL DEFAULT '',
+    source_script TEXT NOT NULL DEFAULT 'simp' CHECK (source_script IN ('simp', 'trad')),
+    title_o TEXT,
+    author_o TEXT,
+    rhythmic_o TEXT,
+    section_o TEXT,
+    paragraphs_o TEXT,
+    notes_o TEXT,
+    prologue_o TEXT,
+    tags_o TEXT,
+    preview_o TEXT,
     is_duplicate_edition INTEGER NOT NULL DEFAULT 0
   );
 
@@ -124,8 +139,10 @@ db.exec(`
 const insertPoemStmt = db.prepare(`
   INSERT INTO poems (
     collection, dynasty, title_s, author_s, rhythmic_s, section_s,
-    paragraphs_s, notes_s, prologue_s, tags_s, preview_s, is_duplicate_edition
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    paragraphs_s, notes_s, prologue_s, tags_s, preview_s, source_script,
+    title_o, author_o, rhythmic_o, section_o, paragraphs_o, notes_o, prologue_o, tags_o, preview_o,
+    is_duplicate_edition
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
 const insertFtsStmt = db.prepare(`
@@ -135,7 +152,7 @@ const insertFtsStmt = db.prepare(`
 
 // --- 1. Pre-pass: Anthology Metadata Enrichment ---
 console.log('Pre-loading anthology tags & prologues for enrichment...');
-const enrichmentMap = new Map(); // key: `${author_s}\0${titleOrRhythmic_s}` -> { tags: Set, prologue: string }
+const enrichmentMap = new Map(); // key: `${author_s}\0${titleOrRhythmic_s}` -> original + simplified metadata
 
 function addEnrichment(authorRaw, titleOrRhythmicRaw, tagsArr, prologueRaw = '') {
   const authorS = cleanAuthorName(authorRaw);
@@ -144,14 +161,18 @@ function addEnrichment(authorRaw, titleOrRhythmicRaw, tagsArr, prologueRaw = '')
   const key = `${authorS}${SEP}${keyTitleS}`;
   let entry = enrichmentMap.get(key);
   if (!entry) {
-    entry = { tags: new Set(), prologue: '' };
+    entry = { tags: new Map(), prologue: '', prologueOriginal: '' };
     enrichmentMap.set(key, entry);
   }
-  for (const t of tagsArr) {
-    if (t) entry.tags.add(toSimp(t));
+  for (const rawTag of tagsArr) {
+    const tag = String(rawTag || '').trim();
+    const tagS = toSimp(tag);
+    if (tagS && !entry.tags.has(tagS)) entry.tags.set(tagS, tag);
   }
-  if (prologueRaw && !entry.prologue) {
-    entry.prologue = toSimp(String(prologueRaw).trim());
+  const prologue = String(prologueRaw || '').trim();
+  if (prologue && !entry.prologue) {
+    entry.prologue = toSimp(prologue);
+    entry.prologueOriginal = prologue;
   }
 }
 
@@ -201,20 +222,17 @@ function insertPoem({
   const noteList = normalizeArray(notes);
   const tagList = normalizeTagList(tags);
 
-  // Clean author first, then convert everything in one batched OpenCC call
-  const cleanAuthor = cleanAuthorName(author);
-  const rawPayload = [
-    String(title || '无题').trim() || '无题',
-    String(rhythmic || '').trim(),
-    String(section || '').trim(),
-    String(prologue || '').trim(),
-    ...paraList,
-    ...noteList,
-    ...tagList,
-  ].join(SEP);
+  // Keep the source text intact and derive the simplified copy used by filters and FTS.
+  const authorO = cleanAuthorNameOriginal(author);
+  const titleO = String(title || '无题').trim() || '无题';
+  const rhythmicO = String(rhythmic || '').trim();
+  const sectionO = String(section || '').trim();
+  let prologueO = String(prologue || '').trim();
+  const rawPayload = [authorO, titleO, rhythmicO, sectionO, prologueO, ...paraList, ...noteList, ...tagList].join(SEP);
 
   const simpParts = toSimp(rawPayload).split(SEP);
   let idx = 0;
+  const authorS = simpParts[idx++] || '佚名';
   const titleS = simpParts[idx++] || '无题';
   const rhythmicS = simpParts[idx++] || '';
   const sectionS = simpParts[idx++] || '';
@@ -224,27 +242,41 @@ function insertPoem({
   idx += paraList.length;
   const notesS = simpParts.slice(idx, idx + noteList.length);
   idx += noteList.length;
-  const tagsSet = new Set(simpParts.slice(idx, idx + tagList.length).filter(Boolean));
+  const originalTagBySimp = new Map();
+  tagList.forEach((tag, i) => {
+    const tagS = simpParts[idx + i];
+    if (tagS && !originalTagBySimp.has(tagS)) originalTagBySimp.set(tagS, tag);
+  });
 
   if (enrich) {
-    const e1 = enrichmentMap.get(`${cleanAuthor}${SEP}${titleS}`);
-    const e2 = rhythmicS ? enrichmentMap.get(`${cleanAuthor}${SEP}${rhythmicS}`) : null;
+    const e1 = enrichmentMap.get(`${authorS}${SEP}${titleS}`);
+    const e2 = rhythmicS ? enrichmentMap.get(`${authorS}${SEP}${rhythmicS}`) : null;
     for (const e of [e1, e2]) {
       if (!e) continue;
-      for (const t of e.tags) tagsSet.add(t);
-      if (!prologueS && e.prologue) prologueS = e.prologue;
+      for (const [tagS, tagO] of e.tags) {
+        if (!originalTagBySimp.has(tagS)) originalTagBySimp.set(tagS, tagO);
+      }
+      if (!prologueS && e.prologue) {
+        prologueS = e.prologue;
+        prologueO = e.prologueOriginal;
+      }
     }
   }
 
-  const finalTags = Array.from(tagsSet);
+  const finalTags = Array.from(originalTagBySimp.keys());
+  const finalTagsO = finalTags.map((tagS) => originalTagBySimp.get(tagS));
   const previewS = makePreview(paraS);
+  const previewO = makePreview(paraList);
+  const originalValues = [authorO, titleO, rhythmicO, sectionO, prologueO, ...paraList, ...noteList, ...finalTagsO];
+  const simplifiedValues = [authorS, titleS, rhythmicS, sectionS, prologueS, ...paraS, ...notesS, ...finalTags];
+  const isTraditional = originalValues.some((value, i) => value !== simplifiedValues[i]);
   const bodyJoined = paraS.join(' ');
 
-  const info = insertPoemStmt.run(
+  const poemValues = [
     collection,
     dynasty,
     titleS,
-    cleanAuthor,
+    authorS,
     rhythmicS,
     sectionS,
     JSON.stringify(paraS),
@@ -252,14 +284,26 @@ function insertPoem({
     prologueS,
     JSON.stringify(finalTags),
     previewS,
-    isDuplicate
-  );
+    isTraditional ? 'trad' : 'simp',
+    isTraditional ? titleO : null,
+    isTraditional ? authorO : null,
+    isTraditional ? rhythmicO : null,
+    isTraditional ? sectionO : null,
+    isTraditional ? JSON.stringify(paraList) : null,
+    isTraditional ? JSON.stringify(noteList) : null,
+    isTraditional ? prologueO : null,
+    isTraditional ? JSON.stringify(finalTagsO) : null,
+    isTraditional ? previewO : null,
+    isDuplicate,
+  ];
+  hashRecord('poem', poemValues);
+  const info = insertPoemStmt.run(...poemValues);
 
   const rowId = Number(info.lastInsertRowid);
   insertFtsStmt.run(
     rowId,
     segmentForFts(titleS),
-    segmentForFts(cleanAuthor),
+    segmentForFts(authorS),
     segmentForFts(rhythmicS),
     segmentForFts(bodyJoined)
   );
@@ -680,7 +724,7 @@ for (const file of listFilesSorted('御定全唐詩/json', /^\d+\.json$/)) {
       dynasty: '唐',
       title: item.title || '无题',
       author: item.author || '佚名',
-      section: item.volume ? toSimp(item.volume) : '',
+      section: item.volume || '',
       paragraphs: item.paragraphs,
       notes: item.notes,
       tags: ['御定全唐诗'],
@@ -742,12 +786,16 @@ for (const row of authorCounts) {
   const key = `${row.author_s}${SEP}${row.dynasty}`;
   seenAuthorKeys.add(key);
   const bioS = bioMap.get(key) || '';
-  insertAuthorStmt.run(row.author_s, row.dynasty, bioS, row.cnt);
+  const authorValues = [row.author_s, row.dynasty, bioS, row.cnt];
+  hashRecord('author', authorValues);
+  insertAuthorStmt.run(...authorValues);
 }
 for (const [key, bioS] of bioMap.entries()) {
   if (seenAuthorKeys.has(key)) continue;
   const [nameS, dynasty] = key.split(SEP);
-  insertAuthorStmt.run(nameS, dynasty, bioS, 0);
+  const authorValues = [nameS, dynasty, bioS, 0];
+  hashRecord('author', authorValues);
+  insertAuthorStmt.run(...authorValues);
 }
 db.exec('COMMIT');
 
@@ -854,6 +902,8 @@ const overview = {
 const insertMeta = db.prepare('INSERT INTO meta_stats (key, value) VALUES (?, ?)');
 insertMeta.run('overview', JSON.stringify(overview));
 insertMeta.run('anthology_ids', JSON.stringify(anthologyIds));
+insertMeta.run('database_schema', '2');
+insertMeta.run('content_sha256', contentHash.digest('hex'));
 
 db.exec('PRAGMA journal_mode = DELETE; PRAGMA optimize;');
 db.close();
@@ -870,3 +920,5 @@ for (const ext of ['-wal', '-shm']) {
 const sizeMb = (fs.statSync(DB_PATH).size / (1024 * 1024)).toFixed(1);
 console.log(`Build complete! ${DB_PATH} (${sizeMb} MB)`);
 console.log(`Primary works: ${totalPrimary}, Total rows (with editions): ${totalAll}, Authors: ${totalAuthors}`);
+const verified = verifyDatabase();
+console.log(`Verified locked content SHA-256: ${verified.contentSha256}`);
