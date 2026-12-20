@@ -4,6 +4,25 @@
 
 ---
 
+## [v1.8.1] - 2026-12-20 — 界面对比度、移动端「雅设」、三款雅笺版式与动效精修
+
+### 美化与修复 (Design & Fixed)
+- **P0 对比度与深色可读性达标 (`public/styles.css`, `public/app.js`)**：
+  - 为四套传统色主题（`paper` / `celadon` / `indigo` / `ink`）新增语义前景色令牌 `--on-accent` 与 `--on-seal`，彻底替换硬编码的 `#fff` / `#fffaf2`；夜读主题（`ink`）改为 `#1a1612` / `#1a1412` 搭暖陶赤强调色，卡片对比度显著提升并同步至 `THEME_PALETTES.ink` 画布配色。
+  - 加深各主题 `--text-faint` 辅助文字色，全部达到 WCAG AA（`>= 4.5:1`）。
+- **P1 图标统一、纸纹质感与移动端信息减负 (`public/index.html`, `public/styles.css`, `public/app.js`)**：
+  - 将零散 Unicode 符号替换为统一 `1.5px–1.7px` 线宽的内联矢量 SVG `.ui-icon`；新增纯离线 SVG `feTurbulence` 宣纸微肌理与浮纸双层柔和阴影。
+  - 移动端（`<=640px`）将低频控件收进右上角「雅设」浮层（放大触控区并修复 `.site-header` 层叠遮挡问题，支持点外关闭、`Esc` 与安卓返回键）；推荐页底部重组为「3 等宽主按钮 + 2 居中文字链」。
+- **P2 生僻字注音间距、三款雅笺版式与柔和动效 (`public/index.html`, `public/styles.css`, `public/app.js`)**：
+  - 优化连续生僻字 `<ruby>` / `<rt>` 在横排与竖排下的间距（修正竖排 `padding-inline: 0.18em` 逻辑轴），实测《冥冥寒食雨》竖排注音间距由 `0px` 提升至 `7.76–11.16px`；隐藏原生 `input[type="search"]` 取消按钮，消除重复蓝色 `×`。
+  - 「诗词雅笺」新增 **远山笺 / 竖排古卷 / 素简书签** 三款切换版式，并在全部导出 PNG 上绘制与界面一致的作者 **2×2 朱砂/朱文方印**（复用 `getAuthorSealChars`）。
+  - 为 `dialog` / `::backdrop` 增加基于 `@starting-style`、`overlay` 与 `transition-behavior: allow-discrete` 的淡入/微缩放过渡（遵循 `prefers-reduced-motion`），并添加轻盈的印章落印与「雅设」浮层展开动效。
+
+### 版本与验证 (Release & Verification)
+- 版本号更新至 `1.8.1`（`versionCode = 13`），继续保持上游仓库 `chinese-poetry/chinese-poetry`（MIT）固定提交 `b8594f81a89752241442f2ce267d6f66f96704ee` 与原发布证书签名覆盖升级。
+
+---
+
 ## [v1.8.0] - 2026-12-20 — 双端正确性、收藏保护、原文保真与可复现构建
 
 ### 修复与加固 (Fixed & Hardened)

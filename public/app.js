@@ -8,10 +8,10 @@ const CI_COLS = new Set(['宋词三百首', '全宋词', '南唐二主词', '花
 const VALID_THEMES = ['paper', 'celadon', 'indigo', 'ink'];
 
 const THEME_PALETTES = {
-  paper: { labelSimp: '缟羽宣纸', labelTrad: '縞羽宣紙', bg: '#F4EEE1', card: '#FCF9F2', text: '#282019', muted: '#6B5D4F', accent: '#A42C2B', seal: '#B02E2C', rule: 'rgba(164,44,43,0.28)', hill1: 'rgba(154,134,110,0.14)', hill2: 'rgba(122,102,80,0.22)' },
-  celadon: { labelSimp: '宋瓷缥碧', labelTrad: '宋瓷縹碧', bg: '#E8F0EA', card: '#F6FAF7', text: '#1B2A21', muted: '#4E6356', accent: '#2B684E', seal: '#A93532', rule: 'rgba(43,104,78,0.28)', hill1: 'rgba(74,124,102,0.14)', hill2: 'rgba(48,96,75,0.22)' },
-  indigo: { labelSimp: '潇湘远山', labelTrad: '瀟湘遠山', bg: '#EAEFF5', card: '#F7FAFD', text: '#1C2633', muted: '#506073', accent: '#31547B', seal: '#AD3434', rule: 'rgba(49,84,123,0.28)', hill1: 'rgba(76,109,146,0.15)', hill2: 'rgba(50,82,118,0.23)' },
-  ink: { labelSimp: '松烟玄墨', labelTrad: '松煙玄墨', bg: '#141312', card: '#1E1C19', text: '#E7DFD2', muted: '#ADA292', accent: '#D87659', seal: '#C4453C', rule: 'rgba(216,118,89,0.32)', hill1: 'rgba(216,175,130,0.06)', hill2: 'rgba(216,155,110,0.10)' },
+  paper: { labelSimp: '缟羽宣纸', labelTrad: '縞羽宣紙', bg: '#F4EEE1', card: '#FCF9F2', text: '#282019', muted: '#6B5D4F', accent: '#A42C2B', seal: '#B02E2C', onSeal: '#FFFAF2', rule: 'rgba(164,44,43,0.28)', hill1: 'rgba(154,134,110,0.14)', hill2: 'rgba(122,102,80,0.22)' },
+  celadon: { labelSimp: '宋瓷缥碧', labelTrad: '宋瓷縹碧', bg: '#E8F0EA', card: '#F6FAF7', text: '#1B2A21', muted: '#4E6356', accent: '#2B684E', seal: '#A93532', onSeal: '#FFFAF2', rule: 'rgba(43,104,78,0.28)', hill1: 'rgba(74,124,102,0.14)', hill2: 'rgba(48,96,75,0.22)' },
+  indigo: { labelSimp: '潇湘远山', labelTrad: '瀟湘遠山', bg: '#EAEFF5', card: '#F7FAFD', text: '#1C2633', muted: '#506073', accent: '#31547B', seal: '#AD3434', onSeal: '#FFFAF2', rule: 'rgba(49,84,123,0.28)', hill1: 'rgba(76,109,146,0.15)', hill2: 'rgba(50,82,118,0.23)' },
+  ink: { labelSimp: '松烟玄墨', labelTrad: '松煙玄墨', bg: '#141312', card: '#1E1C19', text: '#E7DFD2', muted: '#ADA292', accent: '#D87659', seal: '#E06C5C', onSeal: '#1A1412', rule: 'rgba(216,118,89,0.32)', hill1: 'rgba(216,175,130,0.06)', hill2: 'rgba(216,155,110,0.10)' },
 };
 
 const IS_ANDROID = typeof window !== 'undefined' && Boolean(window.AndroidBridge);
@@ -45,6 +45,7 @@ const state = {
   featuredPoem: null,
   currentReader: null,
   currentCardPoem: null,
+  cardStyle: 'landscape',
   authorPage: 1,
   authorQuery: '',
   authorDynasty: '',
@@ -103,21 +104,20 @@ function dedupPoemTags(poem, limit = 3) {
   return out;
 }
 
-function renderAuthorSealHtml(author) {
+function getAuthorSealChars(author) {
   const clean = String(author || '').replace(/[·・\s（）()]/g, '');
   const chars = Array.from(clean);
-  let four;
   if (!chars.length || clean === '佚名' || clean === '无名氏' || clean === '無名氏' || chars.length > 4) {
-    four = ['古', '籍', '雅', '印'];
-  } else if (chars.length === 4) {
-    four = chars;
-  } else if (chars.length === 3) {
-    four = [...chars, '印'];
-  } else if (chars.length === 2) {
-    four = [...chars, '之', '印'];
-  } else {
-    four = [chars[0], '氏', '之', '印'];
+    return ['古', '籍', '雅', '印'];
   }
+  if (chars.length === 4) return chars;
+  if (chars.length === 3) return [...chars, '印'];
+  if (chars.length === 2) return [...chars, '之', '印'];
+  return [chars[0], '氏', '之', '印'];
+}
+
+function renderAuthorSealHtml(author) {
+  const four = getAuthorSealChars(author);
   return `<span class="author-seal" aria-hidden="true">${four.map((c) => `<span>${escapeHtml(c)}</span>`).join('')}</span>`;
 }
 
@@ -582,11 +582,14 @@ async function loadSpecificIntoRecommend(id) {
   }
 }
 
+const STAR_SVG_OUTLINE = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.2 5.7.8-4.1 4 1 5.7L12 16.5l-5.2 2.7 1-5.7-4.1-4 5.7-.8L12 3.5z"/></svg>';
+const STAR_SVG_FILLED = '<svg class="ui-icon is-filled" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.2 5.7.8-4.1 4 1 5.7L12 16.5l-5.2 2.7 1-5.7-4.1-4 5.7-.8L12 3.5z"/></svg>';
+
 function updateRecBookmarkBtn() {
   const btn = $('rec-bookmark-btn');
   if (!btn || !state.currentRec) return;
   const saved = state.bookmarks.has(state.currentRec.poem.id);
-  btn.textContent = saved ? '★ 已收藏' : '☆ 收藏本篇';
+  btn.innerHTML = `${saved ? STAR_SVG_FILLED : STAR_SVG_OUTLINE}<span>${saved ? '已收藏' : '收藏本篇'}</span>`;
   btn.classList.toggle('is-saved', saved);
 }
 
@@ -634,7 +637,7 @@ function renderRecommendationStage() {
   companion.innerHTML = html;
 }
 
-// --- High-DPI Poetic Art Share Card (诗词书签雅笺生成与保存，参考《吟诗》《几枝》) ---
+// --- High-DPI Poetic Art Share Card (诗词书签雅笺生成与保存，三款版式 + 作者2×2方印) ---
 function wrapCanvasLines(ctx, text, maxWidth) {
   const lines = [];
   let cur = '';
@@ -651,45 +654,43 @@ function wrapCanvasLines(ctx, text, maxWidth) {
   return lines;
 }
 
-function openPoemShareCard(poem) {
-  if (!poem) return;
-  state.currentCardPoem = poem;
-  const canvas = $('poem-card-canvas');
-  const ctx = canvas.getContext('2d');
-  const pal = THEME_PALETTES[state.theme] || THEME_PALETTES.paper;
-  const W = 800;
-  const serif = '"LXGW WenKai", "Noto Serif SC", "Songti SC", "KaiTi", Georgia, serif';
-
-  ctx.font = `700 38px ${serif}`;
-  const titleLines = wrapCanvasLines(ctx, poem.title, W - 180);
-
-  const isProse = isProsePoem(poem);
-  const allLines = splitLongVerseSentences(poem.paragraphs, isProse);
-  const rawParas = allLines.slice(0, 14);
-  let truncated = allLines.length > 14;
-  ctx.font = `400 28px ${serif}`;
-  const verseLines = [];
-  for (const p of rawParas) {
-    for (const wl of wrapCanvasLines(ctx, p, W - 170)) {
-      if (verseLines.length >= 22) {
-        truncated = true;
-        break;
-      }
-      verseLines.push(wl);
-    }
-    if (verseLines.length >= 22) break;
+function drawCanvasSquareSeal(ctx, x, y, size, author, pal, serif, hollow = false) {
+  const four = getAuthorSealChars(author);
+  const borderColor = hollow ? pal.seal : (pal.onSeal === '#1A1412' ? 'rgba(26,20,18,0.38)' : 'rgba(255,250,242,0.55)');
+  if (hollow) {
+    ctx.fillStyle = pal.card;
+    ctx.fillRect(x, y, size, size);
+    ctx.strokeStyle = pal.seal;
+    ctx.lineWidth = Math.max(2, size * 0.055);
+    ctx.strokeRect(x, y, size, size);
+    ctx.strokeStyle = pal.rule;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
+    ctx.fillStyle = pal.seal;
+  } else {
+    ctx.fillStyle = pal.seal;
+    ctx.fillRect(x, y, size, size);
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = Math.max(1.5, size * 0.036);
+    ctx.strokeRect(x + 4, y + 4, size - 8, size - 8);
+    ctx.fillStyle = pal.onSeal || '#FFFAF2';
   }
-  if (truncated) verseLines.push('……');
+  const fontSize = Math.round(size * 0.34);
+  ctx.font = `700 ${fontSize}px ${serif}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const q1 = x + size * 0.31;
+  const q2 = x + size * 0.69;
+  const r1 = y + size * 0.31;
+  const r2 = y + size * 0.70;
+  ctx.fillText(four[0], q1, r1);
+  ctx.fillText(four[1], q2, r1);
+  ctx.fillText(four[2], q1, r2);
+  ctx.fillText(four[3], q2, r2);
+  ctx.textBaseline = 'alphabetic';
+}
 
-  const H = Math.min(2000, Math.max(880, 340 + titleLines.length * 52 + verseLines.length * 54 + 180));
-  canvas.width = W;
-  canvas.height = H;
-
-  // 1. Traditional paper background
-  ctx.fillStyle = pal.card;
-  ctx.fillRect(0, 0, W, H);
-
-  // 2. Layered distant mountains at bottom (《几枝》风远山剪影)
+function drawCanvasMountains(ctx, W, H, pal) {
   ctx.fillStyle = pal.hill1;
   ctx.beginPath();
   ctx.moveTo(0, H - 150);
@@ -707,32 +708,67 @@ function openPoemShareCard(poem) {
   ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
+}
 
-  // 3. Song-woodblock double border & corner brackets
+function drawCanvasWoodblockFrame(ctx, W, H, pal, pad = 32, cornerLen = 22) {
   ctx.strokeStyle = pal.rule;
   ctx.lineWidth = 2;
-  ctx.strokeRect(32, 32, W - 64, H - 64);
+  ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
   ctx.lineWidth = 1;
-  ctx.strokeRect(42, 42, W - 84, H - 84);
+  ctx.strokeRect(pad + 10, pad + 10, W - (pad + 10) * 2, H - (pad + 10) * 2);
 
   ctx.strokeStyle = pal.accent;
   ctx.lineWidth = 3;
-  const cLen = 22;
-  for (const [cx, cy, dx, dy] of [[42, 42, 1, 1], [W - 42, 42, -1, 1], [42, H - 42, 1, -1], [W - 42, H - 42, -1, -1]]) {
+  const inset = pad + 10;
+  for (const [cx, cy, dx, dy] of [
+    [inset, inset, 1, 1],
+    [W - inset, inset, -1, 1],
+    [inset, H - inset, 1, -1],
+    [W - inset, H - inset, -1, -1],
+  ]) {
     ctx.beginPath();
-    ctx.moveTo(cx, cy + dy * cLen);
+    ctx.moveTo(cx, cy + dy * cornerLen);
     ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + dx * cLen, cy);
+    ctx.lineTo(cx + dx * cornerLen, cy);
     ctx.stroke();
   }
+}
 
-  // 4. Seasonal header kicker
+function renderCardLandscape(canvas, poem, pal, serif) {
+  const ctx = canvas.getContext('2d');
+  const W = 800;
+  ctx.font = `700 38px ${serif}`;
+  const titleLines = wrapCanvasLines(ctx, poem.title, W - 180);
+
+  const isProse = isProsePoem(poem);
+  const allLines = splitLongVerseSentences(poem.paragraphs, isProse);
+  const rawParas = allLines.slice(0, 14);
+  let truncated = allLines.length > 14;
+  ctx.font = `400 28px ${serif}`;
+  const verseLines = [];
+  for (const p of rawParas) {
+    for (const wl of wrapCanvasLines(ctx, p, W - 170)) {
+      if (verseLines.length >= 22) { truncated = true; break; }
+      verseLines.push(wl);
+    }
+    if (verseLines.length >= 22) break;
+  }
+  if (truncated) verseLines.push('……');
+
+  const H = Math.min(2000, Math.max(880, 340 + titleLines.length * 52 + verseLines.length * 54 + 190));
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.fillStyle = pal.card;
+  ctx.fillRect(0, 0, W, H);
+  drawCanvasMountains(ctx, W, H, pal);
+  drawCanvasWoodblockFrame(ctx, W, H, pal, 32, 22);
+
   ctx.fillStyle = pal.muted;
   ctx.font = `400 20px ${serif}`;
   ctx.textAlign = 'center';
   ctx.fillText(getSeasonalKicker(), W / 2, 98);
 
-  // 5. Title & Byline
   let y = 162;
   ctx.fillStyle = pal.text;
   ctx.font = `700 ${titleLines.length > 2 ? 32 : 38}px ${serif}`;
@@ -746,13 +782,11 @@ function openPoemShareCard(poem) {
   ctx.font = `400 23px ${serif}`;
   ctx.fillText(`〔${poem.dynasty}〕${poem.author} · 《${poem.collection}》`, W / 2, y);
 
-  // Fishetail ornament
   y += 40;
   ctx.fillStyle = pal.accent;
   ctx.font = `400 18px ${serif}`;
   ctx.fillText('───  ❖  ───', W / 2, y);
 
-  // 6. Poem Verses
   y += 56;
   ctx.fillStyle = pal.text;
   ctx.font = `400 28px ${serif}`;
@@ -762,25 +796,220 @@ function openPoemShareCard(poem) {
     y += 54;
   }
 
-  // 7. Carved vermilion square seal stamp & footer signature
-  const sealSize = 54;
-  const sx = W / 2 - sealSize / 2;
-  const sy = H - 148;
-  ctx.fillStyle = pal.seal;
-  ctx.fillRect(sx, sy, sealSize, sealSize);
-  ctx.strokeStyle = 'rgba(255,250,242,0.55)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(sx + 4, sy + 4, sealSize - 8, sealSize - 8);
-  ctx.fillStyle = '#FFFAF2';
-  ctx.textAlign = 'center';
-  ctx.font = `700 18px ${serif}`;
-  ctx.fillText('诗词', W / 2, sy + 24);
-  ctx.fillText('雅集', W / 2, sy + 44);
+  const sealSize = 58;
+  drawCanvasSquareSeal(ctx, W / 2 - sealSize / 2, H - 152, sealSize, poem.author, pal, serif, false);
 
   ctx.fillStyle = pal.muted;
+  ctx.textAlign = 'center';
   ctx.font = `400 17px ${serif}`;
-  ctx.fillText('中华古典诗词全库 · 本地离线雅笺', W / 2, H - 64);
+  ctx.fillText('中华古典诗词全库 · 本地离线雅笺', W / 2, H - 62);
+}
 
+function renderCardVertical(canvas, poem, pal, serif) {
+  const ctx = canvas.getContext('2d');
+  const isProse = isProsePoem(poem);
+  const allLines = splitLongVerseSentences(poem.paragraphs, isProse);
+  const maxCharsPerCol = 14;
+  const maxCols = 9;
+  const cols = [];
+  let truncated = false;
+
+  for (const line of allLines) {
+    const chars = Array.from(String(line || '').trim());
+    if (!chars.length) continue;
+    for (let i = 0; i < chars.length; i += maxCharsPerCol) {
+      if (cols.length >= maxCols) { truncated = true; break; }
+      cols.push(chars.slice(i, i + maxCharsPerCol));
+    }
+    if (truncated) break;
+  }
+  if (truncated && cols.length) {
+    const last = cols[cols.length - 1];
+    if (last.length >= maxCharsPerCol) last[last.length - 1] = '…';
+    else last.push('…');
+  }
+
+  const colGap = 62;
+  const headerArea = 156;
+  const sidePad = 92;
+  const W = Math.min(1080, Math.max(760, sidePad * 2 + headerArea + cols.length * colGap));
+  const longestCol = Math.max(8, ...cols.map((c) => c.length), Array.from(poem.title || '').length);
+  const charStep = 40;
+  const H = Math.min(1480, Math.max(920, 260 + longestCol * charStep));
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.fillStyle = pal.card;
+  ctx.fillRect(0, 0, W, H);
+  // Subtle vertical woodblock rule lines
+  drawCanvasWoodblockFrame(ctx, W, H, pal, 28, 18);
+
+  const innerTop = 104;
+  const innerBottom = H - 108;
+  const vPunct = new Set(['，', '。', '、', '；', '：']);
+  const drawVerticalChars = (chars, x, startY, step, font, color) => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    let cy = startY;
+    for (const ch of chars) {
+      if (vPunct.has(ch)) ctx.fillText(ch, x + 9, cy - 10);
+      else ctx.fillText(ch, x, cy);
+      cy += step;
+    }
+  };
+
+  // Title column on the far right
+  const titleChars = Array.from(String(poem.title || '')).slice(0, 14);
+  if (String(poem.title || '').length > 14) titleChars[titleChars.length - 1] = '…';
+  const titleX = W - sidePad - 10;
+  drawVerticalChars(titleChars, titleX, innerTop + 12, 42, `700 34px ${serif}`, pal.text);
+
+  // Dynasty & author column next to title
+  const bylineX = titleX - 58;
+  const bylineChars = Array.from(`${poem.dynasty}·${poem.author}`);
+  drawVerticalChars(bylineChars, bylineX, innerTop + 16, 29, `400 22px ${serif}`, pal.muted);
+
+  // Accent vertical divider separating title/byline from verse columns
+  const divX = bylineX - 38;
+  ctx.strokeStyle = pal.rule;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(divX, innerTop - 16);
+  ctx.lineTo(divX, innerBottom);
+  ctx.stroke();
+
+  // Right-to-left verse columns with delicate hairline guides
+  let colX = divX - 44;
+  for (let i = 0; i < cols.length; i++) {
+    drawVerticalChars(cols[i], colX, innerTop + 14, charStep, `400 29px ${serif}`, pal.text);
+    if (i < cols.length - 1) {
+      ctx.strokeStyle = pal.rule;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(colX - colGap / 2, innerTop - 10);
+      ctx.lineTo(colX - colGap / 2, innerBottom - 18);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    colX -= colGap;
+  }
+
+  // Author 2×2 vermilion seal stamped at bottom-left colophon
+  const sealSize = 58;
+  drawCanvasSquareSeal(ctx, 74, H - 182, sealSize, poem.author, pal, serif, false);
+
+  // Vertical seasonal kicker near top-left
+  ctx.fillStyle = pal.muted;
+  drawVerticalChars(Array.from(getSeasonalKicker().replace(/\s*·\s*/g, '·')).slice(0, 12), 103, innerTop + 16, 24, `400 17px ${serif}`, pal.muted);
+
+  // Footer colophon
+  ctx.fillStyle = pal.muted;
+  ctx.textAlign = 'center';
+  ctx.font = `400 16px ${serif}`;
+  ctx.fillText(`《${poem.collection}》 · 中华古典诗词全库`, W / 2, H - 56);
+}
+
+function renderCardMinimal(canvas, poem, pal, serif) {
+  const ctx = canvas.getContext('2d');
+  const W = 720;
+  const isProse = isProsePoem(poem);
+  const allLines = splitLongVerseSentences(poem.paragraphs, isProse);
+  const rawParas = allLines.slice(0, 14);
+  let truncated = allLines.length > 14;
+  ctx.font = `400 27px ${serif}`;
+  const verseLines = [];
+  for (const p of rawParas) {
+    for (const wl of wrapCanvasLines(ctx, p, W - 180)) {
+      if (verseLines.length >= 22) { truncated = true; break; }
+      verseLines.push(wl);
+    }
+    if (verseLines.length >= 22) break;
+  }
+  if (truncated) verseLines.push('……');
+
+  ctx.font = `700 34px ${serif}`;
+  const titleLines = wrapCanvasLines(ctx, poem.title, W - 170);
+  const H = Math.min(2000, Math.max(960, 360 + titleLines.length * 48 + verseLines.length * 56 + 210));
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.fillStyle = pal.card;
+  ctx.fillRect(0, 0, W, H);
+
+  // Bookmark ribbon accent bar at top
+  ctx.fillStyle = pal.accent;
+  ctx.fillRect(W / 2 - 22, 0, 44, 14);
+
+  // Single delicate hairline border
+  ctx.strokeStyle = pal.rule;
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(42, 42, W - 84, H - 84);
+
+  ctx.fillStyle = pal.muted;
+  ctx.textAlign = 'center';
+  ctx.font = `400 18px ${serif}`;
+  ctx.fillText(poem.collection, W / 2, 110);
+
+  let y = 178;
+  ctx.fillStyle = pal.text;
+  ctx.font = `700 ${titleLines.length > 2 ? 30 : 34}px ${serif}`;
+  for (const tl of titleLines) {
+    ctx.fillText(tl, W / 2, y);
+    y += 46;
+  }
+
+  y += 14;
+  ctx.fillStyle = pal.muted;
+  ctx.font = `400 21px ${serif}`;
+  ctx.fillText(`〔${poem.dynasty}〕${poem.author}`, W / 2, y);
+
+  // Minimal short rule
+  y += 34;
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 28, y);
+  ctx.lineTo(W / 2 + 28, y);
+  ctx.stroke();
+
+  y += 62;
+  ctx.fillStyle = pal.text;
+  ctx.font = `400 27px ${serif}`;
+  ctx.textAlign = isProse ? 'left' : 'center';
+  for (const vl of verseLines) {
+    ctx.fillText(vl, isProse ? 96 : W / 2, y);
+    y += 56;
+  }
+
+  // Hollow vermilion author square seal (朱文印风格)
+  const sealSize = 54;
+  drawCanvasSquareSeal(ctx, W / 2 - sealSize / 2, H - 166, sealSize, poem.author, pal, serif, true);
+
+  ctx.fillStyle = pal.muted;
+  ctx.textAlign = 'center';
+  ctx.font = `400 16px ${serif}`;
+  ctx.fillText(getSeasonalKicker(), W / 2, H - 72);
+}
+
+function renderPoemShareCard(poem) {
+  if (!poem) return;
+  const canvas = $('poem-card-canvas');
+  const pal = THEME_PALETTES[state.theme] || THEME_PALETTES.paper;
+  const serif = '"LXGW WenKai", "Noto Serif SC", "Songti SC", "KaiTi", Georgia, serif';
+  document.querySelectorAll('[data-card-style]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.cardStyle === state.cardStyle);
+  });
+  if (state.cardStyle === 'vertical') renderCardVertical(canvas, poem, pal, serif);
+  else if (state.cardStyle === 'minimal') renderCardMinimal(canvas, poem, pal, serif);
+  else renderCardLandscape(canvas, poem, pal, serif);
+}
+
+function openPoemShareCard(poem) {
+  if (!poem) return;
+  state.currentCardPoem = poem;
+  renderPoemShareCard(poem);
   openModalDialog($('card-dialog'));
 }
 
@@ -1126,7 +1355,7 @@ function updateReaderBookmarkBtn() {
   const btn = $('reader-bookmark-btn');
   if (!state.currentReader || !btn) return;
   const saved = state.bookmarks.has(state.currentReader.poem.id);
-  btn.textContent = saved ? '★ 已收藏' : '☆ 收藏';
+  btn.innerHTML = `${saved ? STAR_SVG_FILLED : STAR_SVG_OUTLINE}<span>${saved ? '已收藏' : '收藏'}</span>`;
   btn.classList.toggle('is-saved', saved);
 }
 
@@ -1512,8 +1741,33 @@ function initDialogClosePriority() {
   }, true);
 }
 
+function setMobileSettingsOpen(open) {
+  const panel = $('header-controls');
+  const toggle = $('btn-mobile-settings');
+  if (!panel || !toggle) return;
+  panel.classList.toggle('is-open', open);
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
 function initEvents() {
   initDialogClosePriority();
+
+  const settingsToggle = $('btn-mobile-settings');
+  const settingsPanel = $('header-controls');
+  if (settingsToggle && settingsPanel) {
+    settingsToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setMobileSettingsOpen(!settingsPanel.classList.contains('is-open'));
+    });
+    document.addEventListener('click', (e) => {
+      if (settingsPanel.classList.contains('is-open') && !settingsPanel.contains(e.target) && !settingsToggle.contains(e.target)) {
+        setMobileSettingsOpen(false);
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && settingsPanel.classList.contains('is-open')) setMobileSettingsOpen(false);
+    });
+  }
 
   const searchInput = $('search-input');
   const clearBtn = $('clear-search-btn');
@@ -1593,11 +1847,17 @@ function initEvents() {
     }
   });
 
-  $('btn-open-update').addEventListener('click', openUpdateDialog);
+  $('btn-open-update').addEventListener('click', () => { setMobileSettingsOpen(false); openUpdateDialog(); });
   $('btn-recheck-update').addEventListener('click', checkLatestRelease);
 
   $('rec-card-btn').addEventListener('click', () => openPoemShareCard(state.currentRec?.poem));
   $('reader-card-btn').addEventListener('click', () => openPoemShareCard(state.currentReader?.poem));
+  document.querySelectorAll('[data-card-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.cardStyle = btn.dataset.cardStyle;
+      if (state.currentCardPoem) renderPoemShareCard(state.currentCardPoem);
+    });
+  });
   $('btn-save-card').addEventListener('click', savePoemShareCard);
 
   searchInput.addEventListener('input', () => { clearBtn.hidden = !searchInput.value; });
@@ -1838,6 +2098,10 @@ async function bootstrap() {
     if (topDialog) {
       armDialogCloseShield(380);
       topDialog.close();
+      return true;
+    }
+    if ($('header-controls')?.classList.contains('is-open')) {
+      setMobileSettingsOpen(false);
       return true;
     }
     if (state.view !== 'recommend') { switchView('recommend'); return true; }

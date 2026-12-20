@@ -45,7 +45,7 @@
 ### 方式一：下载云端打包的 Android 全量离线 APK
 
 1. 前往本仓库顶部的 **Releases** 页面（或 **Actions → Build Full Offline Android APK** 最新构建记录底部的 `Artifacts`）。
-2. 下载已签名的 `chinese-poetry-offline-full-vX.Y.Z.apk`（如 `chinese-poetry-offline-full-v1.8.0.apk`）传至安卓手机安装（支持 Android 7.0 / API 24 及以上）；后续更新只需在应用右上角点击 **「更新」** 即可在线检查直链下载新版或一键跳转 GitHub Releases。
+2. 下载已签名的 `chinese-poetry-offline-full-vX.Y.Z.apk`（如 `chinese-poetry-offline-full-v1.8.1.apk`）传至安卓手机安装（支持 Android 7.0 / API 24 及以上）；后续更新只需在应用右上角点击 **「更新」** 即可在线检查直链下载新版或一键跳转 GitHub Releases。
 3. 首次打开会花数秒解压约 486.6 MB 全量离线数据库至手机应用私有存储，完成后即可永久离线使用。
 
 ### 方式二：电脑本地运行 Web 版
