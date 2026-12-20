@@ -393,6 +393,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             val mime = when {
+                cleanRel.endsWith(".html") -> "text/html"
+                cleanRel.endsWith(".txt") -> "text/plain"
                 cleanRel.endsWith(".css") -> "text/css"
                 cleanRel.endsWith(".js") || cleanRel.endsWith(".mjs") -> "text/javascript"
                 cleanRel.endsWith(".json") -> "application/json"
@@ -556,6 +558,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.7.2"
+        private const val APP_VERSION = "1.7.3"
     }
 }

@@ -26,7 +26,20 @@ try {
   assert.ok(stats.totalAll > 370000, `Expected >370000 total rows, got ${stats.totalAll}`);
   assert.ok(stats.collections.length === 18, `Expected 18 collections, got ${stats.collections.length}`);
 
-  // 2. Exact phrase search: 床前明月光
+  // 2. Bundled license notices must be readable offline
+  for (const [licensePath, marker] of [
+    ['/licenses/index.html', '开源许可与数据来源'],
+    ['/licenses/chinese-poetry-license.txt', 'Copyright (c) 2016 JackeyGao'],
+    ['/licenses/opencc-js-license.txt', 'Copyright (c) 2020-2021 The nk2028 Project'],
+    ['/licenses/apache-2.0.txt', 'END OF TERMS AND CONDITIONS'],
+  ]) {
+    const res = await fetch(`${BASE}${licensePath}`);
+    assert.equal(res.status, 200, `Expected 200 for ${licensePath}, got ${res.status}`);
+    assert.ok((await res.text()).includes(marker), `Expected license marker at ${licensePath}`);
+  }
+  console.log('Bundled licenses: OK');
+
+  // 3. Exact phrase search: 床前明月光
   const jys = await getJson('/api/search?q=' + encodeURIComponent('床前明月光'));
   console.log(`Search "床前明月光": total=${jys.total}, elapsed=${jys.elapsedMs}ms, first=${jys.items[0]?.title} (${jys.items[0]?.author})`);
   assert.ok(jys.items.length >= 1, 'Expected results for 床前明月光');

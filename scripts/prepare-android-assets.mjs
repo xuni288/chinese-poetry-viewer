@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +12,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DB_PATH = path.join(ROOT_DIR, 'data', 'poetry.db');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const OPENCC_ESM_DIR = path.join(ROOT_DIR, 'node_modules', 'opencc-js', 'dist', 'esm');
+const RAW_DATASET_DIR = path.join(ROOT_DIR, 'raw', 'chinese-poetry');
 
 const ANDROID_MAIN = path.join(ROOT_DIR, 'android', 'app', 'src', 'main');
 const ASSETS_DB_DIR = path.join(ANDROID_MAIN, 'assets', 'db');
@@ -43,7 +46,13 @@ for (const file of ['t2cn.js', 'cn2t.js']) {
   }
   fs.copyFileSync(src, path.join(ASSETS_VENDOR_DIR, file));
 }
-console.log('Copied Web UI and OpenCC browser modules to assets/www/');
+const LICENSES_SOURCE_DIR = path.join(PUBLIC_DIR, 'licenses');
+if (!fs.existsSync(path.join(LICENSES_SOURCE_DIR, 'index.html'))) {
+  console.error(`Missing bundled third-party licenses: ${LICENSES_SOURCE_DIR}`);
+  process.exit(1);
+}
+fs.cpSync(LICENSES_SOURCE_DIR, path.join(ASSETS_WWW_DIR, 'licenses'), { recursive: true });
+console.log('Copied Web UI, OpenCC modules, and complete license notices to assets/www/');
 
 // 3. Generate 96x96 fallback launcher PNG icon (cinnabar seal style) for API 24-25
 function createCrc32Table() {
@@ -199,16 +208,31 @@ const chunkWriter = new Writable({
 });
 
 const t0 = Date.now();
+const dbHash = crypto.createHash('sha256');
+const dbReadStream = fs.createReadStream(DB_PATH, { highWaterMark: 256 * 1024 });
+dbReadStream.on('data', (chunk) => dbHash.update(chunk));
 await pipeline(
-  fs.createReadStream(DB_PATH, { highWaterMark: 256 * 1024 }),
+  dbReadStream,
   zlib.createGzip({ level: 6 }),
   chunkWriter
 );
+const dbSha256 = dbHash.digest('hex');
+const upstreamCommit = (process.env.UPSTREAM_SHA || execFileSync(
+  'git',
+  ['-C', RAW_DATASET_DIR, 'rev-parse', 'HEAD'],
+  { encoding: 'utf8' }
+).trim()).toLowerCase();
+if (!/^[0-9a-f]{40}$/.test(upstreamCommit)) {
+  throw new Error(`Invalid full upstream commit SHA: ${upstreamCommit}`);
+}
 
 const manifest = {
-  version: 1,
+  version: 2,
+  dataVersion: dbSha256,
+  upstreamCommit,
   totalBytes,
   compressedBytes,
+  sha256: dbSha256,
   parts,
 };
 

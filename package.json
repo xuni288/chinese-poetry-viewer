@@ -1,11 +1,12 @@
 {
   "name": "chinese-poetry-viewer",
-  "version": "1.0.0",
+  "version": "1.7.3",
   "private": true,
   "type": "module",
   "scripts": {
     "build-db": "node scripts/build-db.mjs",
     "prepare-android": "node scripts/prepare-android-assets.mjs",
+    "verify-android": "node scripts/verify-android-assets.mjs",
     "start": "node server.mjs",
     "verify": "node scripts/verify.mjs"
   },

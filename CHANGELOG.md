@@ -4,6 +4,23 @@
 
 ---
 
+## [v1.7.3] - 2026-12-20 — 发布签名、数据库原子升级与完整第三方许可修复
+
+### 修复与加固 (Fixed & Hardened)
+- **Android Release 签名与覆盖升级保障 (`.github/workflows/build-android.yml`, `android/app/build.gradle.kts`)**：
+  - `versionCode` 提升至 `11`（`versionName = 1.7.3`），继续保持 `applicationId = io.github.tangfan852.poetry`。
+  - CI 正式发布强制校验 `ANDROID_KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 四项 Secret，任一缺失立即失败，不再为 Release 静默生成临时随机证书。
+  - 移除 Gradle Release 对 debug 证书的隐式回退，并在 APK 产出后强制核对证书 SHA-256 为既有发布证书 `eeda45291c6f0373cfcffad6ee9ece37e40a70b97e2ffc7020fa6cfb7340481c`，防止证书意外变更导致无法覆盖安装。
+- **离线数据库版本与原子升级 (`scripts/prepare-android-assets.mjs`, `DatabaseInstaller.kt`)**：
+  - 数据库清单升级为 `version = 2`，记录内容寻址 `dataVersion`（数据库 SHA-256）、完整上游 commit、解压后大小与数据库 SHA-256。
+  - Android 安装器按内容版本命名数据库，解压全程计算 SHA-256，校验字节数及哈希后才原子替换数据库并提交 ready 标记；失败时保留旧版数据库，不再先删除可回退的可用库。
+  - ready 标记写入数据版本、大小与 SHA-256，并新增 `npm run verify-android` 对全部 `.gzpart` 重新解压复核清单、哈希和许可资产。
+- **第三方许可证完整随包分发 (`public/licenses/`, `public/index.html`, `MainActivity.kt`, `server.mjs`)**：
+  - 新增离线「开源许可与数据声明」页面，随 Web/APK 打包应用自身 MIT、上游 `chinese-poetry` MIT、`opencc-js` MIT、`opencc-data` Apache-2.0 及 OpenCC 第三方声明完整文本。
+  - Web 与 Android 静态资源补充 HTML/TXT MIME 类型，更新弹窗可直接离线查看全部许可。
+
+---
+
 ## [v1.7.2] - 2026-12-20 — 作者印章升级为 2×2 两行朱文方印
 
 ### 美化 (Design)
