@@ -44,6 +44,7 @@ const state = {
   stats: null,
   featuredPoem: null,
   currentReader: null,
+  currentDeskPreview: null,
   currentCardPoem: null,
   cardStyle: 'landscape',
   authorPage: 1,
@@ -508,6 +509,22 @@ function closeFilterDrawerOnMobile() {
   }
 }
 
+const desktopUiMq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(min-width: 960px)')
+  : null;
+
+function isDesktopUi() {
+  return !IS_ANDROID && Boolean(desktopUiMq ? desktopUiMq.matches : window.innerWidth >= 960);
+}
+
+function syncUiMode() {
+  const mode = isDesktopUi() ? 'desktop' : 'mobile';
+  if (document.documentElement.dataset.ui !== mode) {
+    document.documentElement.dataset.ui = mode;
+    if (state.currentRec) renderRecommendationStage();
+  }
+}
+
 function openModalDialog(dialog) {
   if (!dialog || dialog.open) return;
   if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -635,6 +652,9 @@ function renderRecommendationStage() {
   const html = buildCompanionHtml(poem, authorBio, relatedPoems, 'data-rec-related-id');
   companion.hidden = !html;
   companion.innerHTML = html;
+  if (isDesktopUi()) {
+    companion.querySelectorAll('details.extra-fold').forEach((d) => { d.open = true; });
+  }
 }
 
 // --- High-DPI Poetic Art Share Card (诗词书签雅笺生成与保存，三款版式 + 作者2×2方印) ---
@@ -1280,6 +1300,18 @@ async function runSearch() {
     ? data.items.map((p) => renderPoemCardHtml(p, data.highlightTerms)).join('')
     : '<div class="empty-state">未找到符合条件的诗词。可尝试缩短关键词、切换“全文”范围，或清除筛选条件。</div>';
 
+  if (isDesktopUi()) {
+    const activeId = state.currentDeskPreview?.poem?.id;
+    const activeInResults = Boolean(activeId && data.items.some((item) => item.id === activeId));
+    if (activeInResults) {
+      grid.querySelectorAll('.poem-card[data-poem-id]').forEach((el) => {
+        el.classList.toggle('is-selected', Number(el.dataset.poemId) === activeId);
+      });
+    } else if (data.items.length) {
+      openDesktopPreviewById(data.items[0].id);
+    }
+  }
+
   renderPagination('pagination', data.page, data.pageSize, data.total, (nextPage) => {
     state.page = nextPage;
     runSearch();
@@ -1303,6 +1335,7 @@ function toggleBookmark(id) {
   }
   updateReaderBookmarkBtn();
   updateRecBookmarkBtn();
+  updateDeskBookmarkBtn();
 }
 
 function syncSearchAndSidebar() {
@@ -1357,6 +1390,63 @@ function updateReaderBookmarkBtn() {
   const saved = state.bookmarks.has(state.currentReader.poem.id);
   btn.innerHTML = `${saved ? STAR_SVG_FILLED : STAR_SVG_OUTLINE}<span>${saved ? '已收藏' : '收藏'}</span>`;
   btn.classList.toggle('is-saved', saved);
+}
+
+function updateDeskBookmarkBtn() {
+  const btn = $('desk-bookmark-btn');
+  if (!state.currentDeskPreview || !btn) return;
+  const saved = state.bookmarks.has(state.currentDeskPreview.poem.id);
+  btn.innerHTML = `${saved ? STAR_SVG_FILLED : STAR_SVG_OUTLINE}<span>${saved ? '已收藏' : '收藏'}</span>`;
+  btn.classList.toggle('is-saved', saved);
+}
+
+let deskReqSeq = 0;
+async function openDesktopPreviewById(id) {
+  if (!Number.isInteger(id) || id <= 0) return;
+  const seq = ++deskReqSeq;
+  document.querySelectorAll('#poem-grid .poem-card[data-poem-id]').forEach((el) => {
+    el.classList.toggle('is-selected', Number(el.dataset.poemId) === id);
+  });
+  try {
+    const payload = await fetchJson(`/api/poems/${id}?script=${state.script}`);
+    if (seq !== deskReqSeq) return;
+    state.currentDeskPreview = payload;
+    renderDesktopReaderPane();
+  } catch (err) {
+    if (seq !== deskReqSeq) return;
+    console.error('openDesktopPreviewById error:', err);
+  }
+}
+
+function renderDesktopReaderPane() {
+  const scroll = $('desktop-reader-scroll');
+  const actions = $('desktop-reader-actions');
+  if (!scroll || !actions) return;
+  if (!state.currentDeskPreview) {
+    actions.hidden = true;
+    scroll.innerHTML = '<div class="desktop-reader-empty">从左侧列表点选任意诗词<br>即可在此栏对照精读</div>';
+    return;
+  }
+  const { poem, authorBio, relatedPoems } = state.currentDeskPreview;
+  actions.hidden = false;
+  updateDeskBookmarkBtn();
+  const isProse = isProsePoem(poem);
+  const extraHtml = buildCompanionHtml(poem, authorBio, relatedPoems, 'data-desk-related-id');
+  scroll.innerHTML = `
+    <h2 class="desktop-reader-title">${renderRubyText(poem.title)}</h2>
+    <div class="desktop-reader-byline">
+      <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
+      <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${renderRubyText(poem.author)}</button>
+      ${renderAuthorSealHtml(poem.author)}
+      <span class="pill-badge">${escapeHtml(poem.collection)}</span>
+    </div>
+    <div class="desktop-reader-verses ${isProse ? 'is-prose' : ''}">
+      ${renderVerseParagraphsHtml(poem.paragraphs, isProse, true)}
+    </div>
+    ${extraHtml ? `<div class="reader-extra">${extraHtml}</div>` : ''}
+  `;
+  scroll.scrollTop = 0;
+  scroll.querySelectorAll('details.extra-fold').forEach((d) => { d.open = true; });
 }
 
 function renderReaderModal() {
@@ -1799,6 +1889,12 @@ function initEvents() {
       return;
     }
 
+    const deskRel = e.target.closest('[data-desk-related-id]');
+    if (deskRel) {
+      openDesktopPreviewById(Number(deskRel.dataset.deskRelatedId));
+      return;
+    }
+
     const bmBtn = e.target.closest('[data-bookmark-id]');
     if (bmBtn) {
       e.stopPropagation();
@@ -1814,7 +1910,9 @@ function initEvents() {
 
     const card = e.target.closest('.poem-card[data-poem-id]');
     if (card) {
-      openReaderById(Number(card.dataset.poemId));
+      const id = Number(card.dataset.poemId);
+      if (isDesktopUi() && card.closest('#view-search')) openDesktopPreviewById(id);
+      else openReaderById(id);
       return;
     }
 
@@ -1830,7 +1928,9 @@ function initEvents() {
   document.addEventListener('keydown', (e) => {
     const card = e.target.closest?.('.poem-card[data-poem-id]');
     if (card && e.key === 'Enter' && !e.target.closest('button')) {
-      openReaderById(Number(card.dataset.poemId));
+      const id = Number(card.dataset.poemId);
+      if (isDesktopUi() && card.closest('#view-search')) openDesktopPreviewById(id);
+      else openReaderById(id);
       return;
     }
     if ($('reader-dialog').open || $('update-dialog').open || $('card-dialog').open) return;
@@ -1852,6 +1952,22 @@ function initEvents() {
 
   $('rec-card-btn').addEventListener('click', () => openPoemShareCard(state.currentRec?.poem));
   $('reader-card-btn').addEventListener('click', () => openPoemShareCard(state.currentReader?.poem));
+  $('desk-card-btn')?.addEventListener('click', () => openPoemShareCard(state.currentDeskPreview?.poem));
+  $('desk-copy-btn')?.addEventListener('click', () => copyPoem(state.currentDeskPreview?.poem));
+  $('desk-bookmark-btn')?.addEventListener('click', () => {
+    if (!state.currentDeskPreview) return;
+    toggleBookmark(state.currentDeskPreview.poem.id, state.currentDeskPreview.poem);
+    if (state.view === 'search') {
+      document.querySelectorAll(`#poem-grid .star-btn[data-bookmark-id="${state.currentDeskPreview.poem.id}"]`).forEach((b) => {
+        const saved = state.bookmarks.has(state.currentDeskPreview.poem.id);
+        b.classList.toggle('is-saved', saved);
+        b.textContent = saved ? '★' : '☆';
+      });
+    }
+  });
+  $('desk-expand-btn')?.addEventListener('click', () => {
+    if (state.currentDeskPreview) openReaderWithPayload(state.currentDeskPreview);
+  });
   document.querySelectorAll('[data-card-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.cardStyle = btn.dataset.cardStyle;
@@ -1930,6 +2046,7 @@ function initEvents() {
       applyPinyinToggle();
       if (state.currentRec) renderRecommendationStage();
       if (state.currentReader && $('reader-dialog').open) renderReaderModal();
+      if (state.currentDeskPreview) renderDesktopReaderPane();
       showToast(state.pinyin ? '已开启生僻字拼音注音' : '已关闭生僻字拼音注音');
     });
   });
@@ -1956,6 +2073,7 @@ function initEvents() {
       if (state.view === 'search') await runSearch();
       if (state.view === 'authors') await loadAuthorsDirectory();
       if (state.view === 'bookmarks') await renderBookmarksView();
+      if (state.currentDeskPreview) await openDesktopPreviewById(state.currentDeskPreview.poem.id);
       if (state.currentReader && $('reader-dialog').open) await openReaderById(state.currentReader.poem.id);
     });
   });
@@ -2001,6 +2119,11 @@ function initEvents() {
     const onMq = () => { syncFilterDrawerForViewport(); renderFeaturedCard(); };
     if (typeof mobileFilterMq.addEventListener === 'function') mobileFilterMq.addEventListener('change', onMq);
     else if (typeof mobileFilterMq.addListener === 'function') mobileFilterMq.addListener(onMq);
+  }
+  if (desktopUiMq) {
+    const onDeskMq = () => syncUiMode();
+    if (typeof desktopUiMq.addEventListener === 'function') desktopUiMq.addEventListener('change', onDeskMq);
+    else if (typeof desktopUiMq.addListener === 'function') desktopUiMq.addListener(onDeskMq);
   }
 
   $('dynasty-list').addEventListener('click', (e) => {
@@ -2112,6 +2235,7 @@ async function bootstrap() {
   $('update-current-ver').textContent = `v${APP_VERSION}`;
 
   loadPrefs();
+  syncUiMode();
   applyTheme();
   applyScriptButtons();
   applyReaderLayout();

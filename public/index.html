@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>中华古典诗词全库 · 本地全量检索馆</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles-desktop.css">
+  <script>document.documentElement.dataset.ui = (!window.AndroidBridge && window.innerWidth >= 960) ? 'desktop' : 'mobile';</script>
 </head>
 <body>
   <!-- 《几枝》风意境：随中国传统色主题流转的远山层峦水墨背景（零外部资源、纯矢量） -->
@@ -240,6 +242,21 @@
         <div class="poem-grid" id="poem-grid"></div>
         <nav class="pagination" id="pagination" aria-label="分页导航"></nav>
       </div>
+
+      <aside class="desktop-reader-pane" id="desktop-reader-pane" aria-label="诗词精读预览">
+        <div class="desktop-reader-toolbar">
+          <div class="desktop-reader-actions" id="desktop-reader-actions" hidden>
+            <button type="button" class="outline-btn" id="desk-card-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/></svg><span>雅笺</span></button>
+            <button type="button" class="outline-btn" id="desk-copy-btn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>复制</span></button>
+            <button type="button" class="outline-btn" id="desk-bookmark-btn">收藏</button>
+            <button type="button" class="outline-btn" id="desk-expand-btn">弹窗精读</button>
+          </div>
+          <button type="button" class="outline-btn pinyin-toggle-btn is-active" data-pinyin-toggle aria-pressed="true" title="开关生僻字拼音注音">注音</button>
+        </div>
+        <div class="desktop-reader-scroll" id="desktop-reader-scroll">
+          <div class="desktop-reader-empty">从左侧列表点选任意诗词<br>即可在此栏对照精读</div>
+        </div>
+      </aside>
     </section>
 
     <!-- View: Authors Directory -->

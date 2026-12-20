@@ -1,0 +1,858 @@
+/* ==========================================================================
+   Desktop Web Editorial Design System (html[data-ui="desktop"])
+   Direction: Anthropic 3-column reading room × Claude warm-ivory/terracotta
+              × preserved cinnabar 2×2 author seals & 4 traditional themes.
+   Strictly scoped under html[data-ui="desktop"] so Mobile / Android APK
+   (html[data-ui="mobile"]) remains completely untouched.
+   ========================================================================== */
+
+/* 1. Desktop Theme Token Refinements (Claude warm-ivory editorial palette) */
+html[data-ui="desktop"],
+html[data-ui="desktop"][data-theme="paper"] {
+  --bg: #faf9f5;
+  --bg-glow: rgba(255, 255, 252, 0.5);
+  --bg-elevated: #faf9f5;
+  --bg-solid: #f5f4ed;
+  --bg-subtle: #e8e6dc;
+  --desk-hairline: #dedcd1;
+  --desk-hairline-strong: #c9c6b9;
+  --desk-surface: #f5f4ed;
+  --text: #141413;
+  --text-muted: #5e5d59;
+  --text-faint: #6c6a64;
+  --accent: #a9583e;
+  --on-accent: #ffffff;
+  --seal-red: #b02e2c;
+  --on-seal: #fffaf2;
+  --accent-soft: rgba(169, 88, 62, 0.11);
+  --border: #dedcd1;
+  --rule-line: rgba(169, 88, 62, 0.28);
+  --shadow: none;
+  --paper-grain-opacity: 0.018;
+}
+
+html[data-ui="desktop"][data-theme="celadon"] {
+  --bg: #f3f7f4;
+  --bg-elevated: #f3f7f4;
+  --bg-solid: #ebf1ed;
+  --bg-subtle: #dce6df;
+  --desk-hairline: #cedad2;
+  --desk-hairline-strong: #b6c7bc;
+  --desk-surface: #ebf1ed;
+  --text: #17261e;
+  --text-muted: #4b5f53;
+  --text-faint: #556a5d;
+  --accent: #2b684e;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(43, 104, 78, 0.11);
+  --border: #cedad2;
+  --rule-line: rgba(43, 104, 78, 0.28);
+  --shadow: none;
+  --paper-grain-opacity: 0.016;
+}
+
+html[data-ui="desktop"][data-theme="indigo"] {
+  --bg: #f3f6fa;
+  --bg-elevated: #f3f6fa;
+  --bg-solid: #ebf0f6;
+  --bg-subtle: #dde5ee;
+  --desk-hairline: #ced8e4;
+  --desk-hairline-strong: #b6c4d4;
+  --desk-surface: #ebf0f6;
+  --text: #1a2533;
+  --text-muted: #4b5a6c;
+  --text-faint: #546578;
+  --accent: #2e5279;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(46, 82, 121, 0.11);
+  --border: #ced8e4;
+  --rule-line: rgba(46, 82, 121, 0.28);
+  --shadow: none;
+  --paper-grain-opacity: 0.016;
+}
+
+html[data-ui="desktop"][data-theme="ink"] {
+  --bg: #181715;
+  --bg-glow: rgba(40, 36, 30, 0.28);
+  --bg-elevated: #181715;
+  --bg-solid: #211f1c;
+  --bg-subtle: #2b2824;
+  --desk-hairline: #36332e;
+  --desk-hairline-strong: #4a453e;
+  --desk-surface: #211f1c;
+  --text: #ece7de;
+  --text-muted: #aba397;
+  --text-faint: #968e82;
+  --accent: #d88164;
+  --on-accent: #1a1411;
+  --seal-red: #e06c5c;
+  --on-seal: #1a1412;
+  --accent-soft: rgba(216, 129, 100, 0.15);
+  --border: #36332e;
+  --rule-line: rgba(216, 129, 100, 0.30);
+  --shadow: none;
+  --paper-grain-opacity: 0.016;
+}
+
+/* 2. Quiet Editorial Ground (no thick backdrop blur or heavy hills on desktop) */
+html[data-ui="desktop"] body {
+  background-image: none;
+}
+
+html[data-ui="desktop"] .ink-landscape {
+  opacity: 0.26;
+  height: clamp(110px, 16vh, 175px);
+}
+
+html[data-ui="desktop"] .surface-card {
+  background: var(--desk-surface);
+  backdrop-filter: none;
+  border: 1px solid var(--desk-hairline);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+/* 3. Single-Row Crisp Editorial Top Navigation Bar (never wraps at 1024px–1440px) */
+html[data-ui="desktop"] .site-header {
+  background: var(--bg);
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .header-inner {
+  max-width: 1520px;
+  height: 60px;
+  padding: 0 28px;
+  flex-wrap: nowrap;
+  gap: 16px;
+}
+
+html[data-ui="desktop"] .brand {
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+html[data-ui="desktop"] .seal {
+  width: 30px;
+  height: 30px;
+  font-size: 1rem;
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+html[data-ui="desktop"] .brand-text h1 {
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+html[data-ui="desktop"] .brand-sub {
+  display: none;
+}
+
+html[data-ui="desktop"] .main-nav {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+
+html[data-ui="desktop"] .nav-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--text-muted);
+  white-space: nowrap;
+  box-shadow: none;
+  transition: color 0.14s, background-color 0.14s;
+}
+
+html[data-ui="desktop"] .nav-tab:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+html[data-ui="desktop"] .nav-tab.is-active {
+  color: var(--text);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-ui="desktop"] .nav-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -15px;
+  height: 2px;
+  background: var(--accent);
+}
+
+html[data-ui="desktop"] .badge-count {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  padding: 1px 6px;
+}
+
+html[data-ui="desktop"] .header-controls {
+  flex-shrink: 0;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+html[data-ui="desktop"] .segmented {
+  background: var(--bg-subtle);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 1px;
+}
+
+html[data-ui="desktop"] .seg-btn {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+html[data-ui="desktop"] .seg-btn.is-active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.08);
+}
+
+html[data-ui="desktop"] .update-btn {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  border-color: var(--desk-hairline);
+  background: var(--bg-solid);
+  white-space: nowrap;
+}
+
+html[data-ui="desktop"] .ver-tag {
+  display: inline;
+  font-size: 0.72rem;
+}
+
+/* 4. Wide Desktop Shell */
+html[data-ui="desktop"] .page-shell {
+  max-width: 1520px;
+  padding: 24px 28px 64px;
+}
+
+/* 5. Opening Recommendation: Anthropic 3-Column Editorial Reading Room
+      Left Rail (240px) | Frameless Open Reading Sheet | Right Scholarly Margin (296px) */
+html[data-ui="desktop"] .recommend-view {
+  max-width: none;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  gap: 0;
+  align-items: start;
+  min-height: calc(100dvh - 110px);
+}
+
+html[data-ui="desktop"] .recommend-topbar {
+  position: sticky;
+  top: 84px;
+  padding-right: 24px;
+  border-right: 1px solid var(--desk-hairline);
+  gap: 18px;
+}
+
+html[data-ui="desktop"] .search-pill-wrap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-solid);
+  border: 1px solid var(--desk-hairline);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-ui="desktop"] .search-pill-wrap .search-icon {
+  margin-right: 0;
+}
+
+html[data-ui="desktop"] .search-pill-wrap input {
+  font-size: 0.84rem;
+  padding: 2px 0;
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+}
+
+html[data-ui="desktop"] .search-pill-wrap .kbd-hint {
+  margin-right: 0;
+}
+
+html[data-ui="desktop"] .pill-submit-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  background: var(--bg);
+  border: 1px solid var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .recommend-controls {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+html[data-ui="desktop"] .recommend-controls .segmented {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  border-radius: 8px;
+  padding: 2px;
+}
+
+html[data-ui="desktop"] .recommend-controls .seg-btn {
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+html[data-ui="desktop"] .recommend-controls .pinyin-toggle-btn {
+  border-radius: 8px;
+  padding: 7px 12px;
+  justify-content: center;
+  font-size: 0.82rem;
+}
+
+html[data-ui="desktop"] .rec-refresh-btn {
+  border-radius: 8px;
+  min-height: 40px;
+  font-size: 0.88rem;
+  box-shadow: none;
+  margin-top: 6px;
+}
+
+/* Frameless Reading Sheet + Right Scholarly Margin Column */
+html[data-ui="desktop"] .recommend-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  grid-template-areas:
+    "season   margin"
+    "poem     margin"
+    "footer   margin";
+  column-gap: 36px;
+  row-gap: 0;
+  align-items: start;
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 8px 0 32px 44px;
+  overflow: visible;
+}
+
+html[data-ui="desktop"] .recommend-stage::before,
+html[data-ui="desktop"] .frame-corner {
+  display: none;
+}
+
+html[data-ui="desktop"] .stage-season-bar {
+  grid-area: season;
+  justify-content: flex-start;
+  margin-bottom: 18px;
+}
+
+html[data-ui="desktop"] .season-kicker {
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+}
+
+html[data-ui="desktop"] .season-kicker::before {
+  display: none;
+}
+
+html[data-ui="desktop"] .season-kicker::after {
+  width: 36px;
+  background: var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .rec-scroll-wrap {
+  grid-area: poem;
+  max-width: 740px;
+}
+
+html[data-ui="desktop"] .rec-main-body {
+  text-align: left;
+}
+
+html[data-ui="desktop"] .rec-badge-row {
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+html[data-ui="desktop"] .rec-title {
+  text-align: left;
+  margin: 4px 0 12px;
+  font-size: clamp(1.85rem, 2.5vw, 2.45rem);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: 0.04em;
+}
+
+html[data-ui="desktop"] .rec-title.is-long {
+  font-size: clamp(1.4rem, 1.9vw, 1.85rem);
+  max-width: none;
+}
+
+html[data-ui="desktop"] .rec-byline {
+  justify-content: flex-start;
+  font-size: 0.96rem;
+  gap: 9px;
+}
+
+html[data-ui="desktop"] .fishetail-divider {
+  margin: 22px 0 26px;
+  max-width: 140px;
+  justify-content: flex-start;
+}
+
+html[data-ui="desktop"] .fishetail-divider::before {
+  display: none;
+}
+
+html[data-ui="desktop"] .rec-verses {
+  margin: 0 0 28px;
+  text-align: left;
+  font-size: 1.3rem;
+  line-height: 2.25;
+  letter-spacing: 0.04em;
+  max-width: 680px;
+}
+
+html[data-ui="desktop"] .has-pinyin .rec-verses {
+  line-height: 2.55;
+}
+
+html[data-ui="desktop"] .rec-verses p {
+  margin: 0 0 14px;
+  text-wrap: pretty;
+}
+
+/* Keep vertical layout crisp and centered inside the frameless desk sheet */
+html[data-ui="desktop"] .rec-scroll-wrap.is-vertical {
+  height: clamp(380px, 64dvh, 580px);
+  border-top: 1px solid var(--desk-hairline);
+  border-bottom: 1px solid var(--desk-hairline);
+  padding: 20px 10px;
+}
+
+html[data-ui="desktop"] .recommend-footer {
+  grid-area: footer;
+  max-width: 680px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--desk-hairline);
+  flex-direction: row;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+html[data-ui="desktop"] .rec-primary-actions {
+  width: auto;
+  max-width: none;
+  gap: 8px;
+}
+
+html[data-ui="desktop"] .rec-primary-actions .outline-btn {
+  flex: 0 0 auto;
+  min-height: 35px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--bg-solid);
+  border-color: var(--desk-hairline);
+  font-size: 0.82rem;
+}
+
+html[data-ui="desktop"] .rec-primary-actions .outline-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--desk-hairline-strong);
+}
+
+html[data-ui="desktop"] .rec-primary-actions .accent-outline-btn {
+  background: var(--accent-soft);
+  border-color: var(--rule-line);
+  color: var(--accent);
+}
+
+html[data-ui="desktop"] .rec-secondary-links {
+  gap: 8px;
+}
+
+/* Right Scholarly Margin Column (author bio, notes, related works) */
+html[data-ui="desktop"] .rec-companion {
+  grid-area: margin;
+  position: sticky;
+  top: 84px;
+  margin-top: 0;
+  padding: 4px 0 0 24px;
+  border-top: none;
+  border-left: 1px solid var(--desk-hairline);
+  gap: 14px;
+}
+
+html[data-ui="desktop"] .extra-fold {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--desk-hairline);
+  border-radius: 0;
+  padding-bottom: 10px;
+}
+
+html[data-ui="desktop"] .extra-fold[open] {
+  background: transparent;
+  border-color: var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .extra-fold-summary {
+  padding: 6px 0;
+  font-size: 0.82rem;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+}
+
+html[data-ui="desktop"] .extra-fold-hint {
+  display: none;
+}
+
+html[data-ui="desktop"] .extra-fold-body {
+  padding: 4px 0 4px;
+  border-top: none;
+}
+
+html[data-ui="desktop"] .extra-fold-body p,
+html[data-ui="desktop"] .extra-fold-body li {
+  font-size: 0.85rem;
+  line-height: 1.75;
+}
+
+/* When poem has no companion notes, let reading sheet expand gracefully */
+html[data-ui="desktop"] .recommend-stage:has(.rec-companion[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* 6. Search View: Flat Editorial Index + Persistent Right Reader Preview Pane */
+html[data-ui="desktop"] .search-hero {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--desk-hairline);
+  border-radius: 0;
+  padding: 4px 0 18px;
+  margin-bottom: 22px;
+}
+
+html[data-ui="desktop"] .search-input-wrap input {
+  border-radius: 10px;
+  background: var(--bg-solid);
+  border-color: var(--desk-hairline);
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+}
+
+html[data-ui="desktop"] .search-hero .primary-btn {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+html[data-ui="desktop"] .imagery-row {
+  border-top-style: solid;
+  border-top-color: var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .chip-btn {
+  background: var(--bg-solid);
+  border-color: var(--desk-hairline);
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+}
+
+html[data-ui="desktop"] .workspace-grid {
+  grid-template-columns: 224px minmax(0, 1fr) minmax(390px, 440px);
+  gap: 0;
+  align-items: start;
+}
+
+html[data-ui="desktop"] .sidebar {
+  position: sticky;
+  top: 76px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  padding-right: 18px;
+  border-right: 1px solid var(--desk-hairline);
+  scrollbar-width: thin;
+}
+
+html[data-ui="desktop"] .sidebar-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--desk-hairline);
+  border-radius: 0;
+  padding: 12px 0;
+}
+
+html[data-ui="desktop"] .sidebar-title {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+}
+
+html[data-ui="desktop"] .filter-item-btn {
+  font-size: 0.85rem;
+  font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+html[data-ui="desktop"] .content-area {
+  padding: 0 24px;
+  min-width: 0;
+}
+
+html[data-ui="desktop"] .featured-card,
+html[data-ui="desktop"] .author-banner {
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-solid);
+}
+
+html[data-ui="desktop"] .poem-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-top: 1px solid var(--desk-hairline);
+}
+
+html[data-ui="desktop"] .poem-card {
+  background: transparent;
+  backdrop-filter: none;
+  border: none;
+  border-bottom: 1px solid var(--desk-hairline);
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  padding: 14px 14px 14px 12px;
+  box-shadow: none;
+  transition: background-color 0.14s, border-left-color 0.14s;
+}
+
+html[data-ui="desktop"] .poem-card:hover {
+  transform: none;
+  background: var(--bg-solid);
+  border-color: var(--desk-hairline);
+  border-left-color: var(--rule-line);
+}
+
+html[data-ui="desktop"] .poem-card.is-selected {
+  background: var(--bg-solid);
+  border-left-color: var(--accent);
+}
+
+/* Right Persistent Reading Preview Pane (Search View) */
+html[data-ui="desktop"] .desktop-reader-pane {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 76px;
+  max-height: calc(100dvh - 96px);
+  border-left: 1px solid var(--desk-hairline);
+  padding: 0 0 0 24px;
+  overflow: hidden;
+}
+
+html[data-ui="desktop"] .desktop-reader-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--desk-hairline);
+  flex-wrap: nowrap;
+}
+
+html[data-ui="desktop"] .desktop-reader-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+html[data-ui="desktop"] .desktop-reader-actions .outline-btn,
+html[data-ui="desktop"] .desktop-reader-toolbar .pinyin-toggle-btn {
+  padding: 4px 8px;
+  gap: 3px;
+  font-size: 0.75rem;
+  border-color: var(--desk-hairline);
+  background: var(--bg-solid);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+html[data-ui="desktop"] .desktop-reader-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+}
+
+html[data-ui="desktop"] .desktop-reader-empty {
+  padding: 48px 18px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.9rem;
+  line-height: 1.85;
+}
+
+html[data-ui="desktop"] .desktop-reader-title {
+  margin: 0 0 8px;
+  font-size: 1.42rem;
+  font-weight: 600;
+  line-height: 1.38;
+}
+
+html[data-ui="desktop"] .desktop-reader-byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+html[data-ui="desktop"] .desktop-reader-verses {
+  font-size: 1.06rem;
+  line-height: 2.15;
+  color: var(--text);
+  margin-bottom: 20px;
+}
+
+html[data-ui="desktop"] .has-pinyin .desktop-reader-verses {
+  line-height: 2.4;
+}
+
+html[data-ui="desktop"] .desktop-reader-verses p {
+  margin: 0 0 10px;
+}
+
+/* 7. Directories & Bookmarks (flat hairline editorial cards) */
+html[data-ui="desktop"] .directory-toolbar {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--desk-hairline);
+  border-radius: 0;
+  padding: 6px 0 16px;
+  margin-bottom: 20px;
+}
+
+html[data-ui="desktop"] .author-card,
+html[data-ui="desktop"] .rhythmic-card {
+  background: var(--bg-solid);
+  backdrop-filter: none;
+  border: 1px solid var(--desk-hairline);
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+html[data-ui="desktop"] .author-card:hover,
+html[data-ui="desktop"] .rhythmic-card:hover {
+  transform: none;
+  border-color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+html[data-ui="desktop"] #bookmark-grid {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+  border-top: none;
+}
+
+html[data-ui="desktop"] #bookmark-grid .poem-card {
+  background: var(--bg-solid);
+  border: 1px solid var(--desk-hairline);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+/* Hide desktop reading pane when in mobile mode */
+html[data-ui="mobile"] .desktop-reader-pane,
+.desktop-reader-pane {
+  display: none;
+}
+
+/* Ensure display:flex wins for desktop mode */
+html[data-ui="desktop"] .desktop-reader-pane {
+  display: flex;
+}
+
+/* 8. Narrow Desktop Widths (960px–1180px): keep header clean & fold 3rd column if tight */
+@media (max-width: 1180px) {
+  html[data-ui="desktop"] .header-inner {
+    padding: 0 16px;
+    gap: 10px;
+  }
+  html[data-ui="desktop"] .nav-tab {
+    padding: 6px 8px;
+    font-size: 0.84rem;
+  }
+  html[data-ui="desktop"] .nav-tab.is-active::after {
+    left: 8px;
+    right: 8px;
+  }
+  html[data-ui="desktop"] .recommend-view {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+  html[data-ui="desktop"] .search-pill-wrap {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  html[data-ui="desktop"] .search-pill-wrap .kbd-hint {
+    display: none;
+  }
+  html[data-ui="desktop"] .recommend-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "season"
+      "poem"
+      "footer"
+      "margin";
+    padding: 8px 0 32px 28px;
+  }
+  html[data-ui="desktop"] .rec-companion {
+    position: static;
+    border-left: none;
+    border-top: 1px solid var(--desk-hairline);
+    padding: 18px 0 0;
+    margin-top: 24px;
+    max-width: 680px;
+  }
+  html[data-ui="desktop"] .workspace-grid {
+    grid-template-columns: 204px minmax(0, 1fr) 330px;
+  }
+}
