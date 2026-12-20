@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { toSimp, toTrad, buildFtsQuery } from './scripts/text-utils.mjs';
@@ -559,6 +560,10 @@ if (isMain) {
   const port = Number(process.env.PORT) || 3456;
   const server = createPoetryServer(DEFAULT_DB_PATH);
   server.listen(port, '127.0.0.1', () => {
-    console.log(`中华古典诗词全库已启动: http://127.0.0.1:${port}`);
+    const url = `http://127.0.0.1:${port}`;
+    console.log(`中华古典诗词全库已启动: ${url}`);
+    if (process.env.OPEN_BROWSER === '1' && process.platform === 'win32') {
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    }
   });
 }
