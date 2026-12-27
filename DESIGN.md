@@ -1,6 +1,10 @@
 # DESIGN.md — 中华古典诗词全库 双端分离设计规范
 
-参考 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 格式编写。本项目明确拆分 **桌面网页版** 与 **移动端** 两套视觉语言，共用同一套数据层、检索逻辑与核心交互，互不串味。
+参考 [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 格式编写，并遵循 `ui-ux-pro-max` 的极简瑞士/宣纸编辑排版、WCAG AA 对比度与 `prefers-reduced-motion` 无障碍准则。本项目明确拆分 **桌面网页版** 与 **移动端** 两套视觉语言，共用同一套数据层、检索逻辑与核心交互，互不串味。
+
+<p align="center">
+  <img src="./docs/assets/palette-strip.svg" alt="四套中国传统色主题令牌" width="100%" />
+</p>
 
 ---
 

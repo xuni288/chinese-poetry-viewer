@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="中华古典诗词全库">
+  <defs>
+    <style>
+      .serif { font-family: "LXGW WenKai", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif; }
+      .sans { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+    <pattern id="paperGrainDark" width="120" height="120" patternUnits="userSpaceOnUse">
+      <filter id="noiseDark">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" stitchTiles="stitch"/>
+      </filter>
+      <rect width="120" height="120" filter="url(#noiseDark)" opacity="0.02"/>
+    </pattern>
+  </defs>
+
+  <!-- Deep charcoal reading-room canvas -->
+  <rect width="1200" height="360" rx="16" fill="#181715"/>
+  <rect width="1200" height="360" rx="16" fill="url(#paperGrainDark)"/>
+
+  <!-- Subtle distant ink mountains -->
+  <g opacity="0.85">
+    <path d="M520 360 C640 278, 760 310, 880 250 C990 196, 1100 245, 1200 220 L1200 360 Z" fill="#24221e" opacity="0.72"/>
+    <path d="M620 360 C740 302, 860 326, 985 278 C1080 242, 1140 268, 1200 256 L1200 360 Z" fill="#2d2924" opacity="0.58"/>
+    <path d="M770 360 C890 326, 1020 338, 1200 296 L1200 360 Z" fill="#12110f" opacity="0.55"/>
+    <path d="M982 118c6-4 12-3 16 2 4-5 10-6 16-2-6 2-12 4-16 9-4-5-10-7-16-9zm34-14c4-3 8-2 11 1 3-3 7-4 11-1-4 1-8 3-11 6-3-3-7-5-11-6z" fill="#aba397" opacity="0.28"/>
+  </g>
+
+  <!-- Outer hairline & corner brackets -->
+  <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="15.5" fill="none" stroke="#36332e" stroke-width="1.5"/>
+  <path d="M26 42 V26 H42 M1158 26 H1174 V42 M26 318 V334 H42 M1158 334 H1174 V318" fill="none" stroke="#d88164" stroke-width="1.4" opacity="0.48"/>
+
+  <!-- Left eyebrow -->
+  <text x="72" y="88" class="sans" font-size="13" letter-spacing="2.8" fill="#968e82">CHINESE POETRY VIEWER · OFFLINE EDITORIAL EDITION</text>
+  <line x1="72" y1="104" x2="128" y2="104" stroke="#d88164" stroke-width="2"/>
+
+  <!-- Dark-mode calibrated vermilion square seal -->
+  <g transform="translate(72, 134)">
+    <rect width="68" height="68" rx="7" fill="#e06c5c"/>
+    <rect x="5" y="5" width="58" height="58" rx="4" fill="none" stroke="#1a1412" stroke-opacity="0.34" stroke-width="1.4"/>
+    <text x="21" y="29" class="serif" font-size="19" font-weight="700" fill="#1a1412" text-anchor="middle">中</text>
+    <text x="47" y="29" class="serif" font-size="19" font-weight="700" fill="#1a1412" text-anchor="middle">華</text>
+    <text x="21" y="53" class="serif" font-size="19" font-weight="700" fill="#1a1412" text-anchor="middle">詩</text>
+    <text x="47" y="53" class="serif" font-size="19" font-weight="700" fill="#1a1412" text-anchor="middle">庫</text>
+  </g>
+
+  <!-- Main serif title & subtitle -->
+  <text x="164" y="176" class="serif" font-size="52" font-weight="700" letter-spacing="2" fill="#ece7de">中华古典诗词全库</text>
+  <text x="166" y="212" class="sans" font-size="17" fill="#aba397">本地毫秒级全文检索馆 · 桌面典藏阅览室 &amp; Android 全量纯离线客户端</text>
+
+  <!-- Subtle bottom metadata pills -->
+  <g transform="translate(72, 268)">
+    <rect width="128" height="32" rx="16" fill="#211f1c" stroke="#36332e"/>
+    <text x="64" y="20" class="sans" font-size="13" fill="#ece7de" text-anchor="middle">桌面三栏典藏版</text>
+
+    <rect x="140" width="128" height="32" rx="16" fill="#211f1c" stroke="#36332e"/>
+    <text x="204" y="20" class="sans" font-size="13" fill="#ece7de" text-anchor="middle">掌上宋刻诗笺版</text>
+
+    <rect x="280" width="136" height="32" rx="16" fill="#211f1c" stroke="#4a453e"/>
+    <text x="348" y="20" class="sans" font-size="13" fill="#d88164" text-anchor="middle">9,002 生僻字注音</text>
+
+    <rect x="428" width="126" height="32" rx="16" fill="#211f1c" stroke="#36332e"/>
+    <text x="491" y="20" class="sans" font-size="13" fill="#ece7de" text-anchor="middle">SQLite FTS5</text>
+  </g>
+
+  <!-- Right hairline vertical stat ledger -->
+  <line x1="874" y1="68" x2="874" y2="294" stroke="#36332e" stroke-width="1"/>
+  <g transform="translate(908, 92)">
+    <text x="0" y="0" class="mono" font-size="28" font-weight="600" fill="#ece7de">389,696</text>
+    <text x="0" y="22" class="sans" font-size="12.5" fill="#968e82">收录诗词总条数（去重主库 345,771）</text>
+
+    <text x="0" y="76" class="mono" font-size="28" font-weight="600" fill="#ece7de">18 部</text>
+    <text x="0" y="98" class="sans" font-size="12.5" fill="#968e82">唐宋全集 · 经典选本 · 经史蒙学</text>
+
+    <text x="0" y="152" class="mono" font-size="28" font-weight="600" fill="#ece7de">13,786</text>
+    <text x="0" y="174" class="sans" font-size="12.5" fill="#968e82">历代诗人词人小传 · 繁体原文保真</text>
+  </g>
+</svg>

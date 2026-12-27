@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="156" viewBox="0 0 1200 156" role="img" aria-label="四套中国传统色主题令牌">
+  <defs>
+    <style>
+      .serif { font-family: "LXGW WenKai", "Noto Serif SC", "Songti SC", Georgia, serif; }
+      .sans { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- 1. Paper / 宣纸 -->
+  <g transform="translate(0, 0)">
+    <rect width="286" height="156" rx="12" fill="#faf9f5" stroke="#dedcd1" stroke-width="1.5"/>
+    <circle cx="32" cy="40" r="14" fill="#a9583e"/>
+    <rect x="54" y="29" width="22" height="22" rx="4" fill="#b02e2c"/>
+    <text x="65" y="44" class="serif" font-size="11" font-weight="700" fill="#fffaf2" text-anchor="middle">宣</text>
+    <text x="20" y="88" class="serif" font-size="22" font-weight="700" fill="#141413">宣纸 · 暖象牙陶赤</text>
+    <text x="20" y="114" class="mono" font-size="12" fill="#5e5d59">BG #faf9f5 · ACCENT #a9583e</text>
+    <text x="20" y="135" class="sans" font-size="11.5" fill="#6c6a64">默认主题 · Claude 暖宣编辑室</text>
+  </g>
+
+  <!-- 2. Celadon / 竹青 -->
+  <g transform="translate(304, 0)">
+    <rect width="286" height="156" rx="12" fill="#f3f7f4" stroke="#cedad2" stroke-width="1.5"/>
+    <circle cx="32" cy="40" r="14" fill="#2b684e"/>
+    <rect x="54" y="29" width="22" height="22" rx="4" fill="#a93532"/>
+    <text x="65" y="44" class="serif" font-size="11" font-weight="700" fill="#fffaf2" text-anchor="middle">青</text>
+    <text x="20" y="88" class="serif" font-size="22" font-weight="700" fill="#17261e">竹青 · 宋瓷缥碧</text>
+    <text x="20" y="114" class="mono" font-size="12" fill="#4b5f53">BG #f3f7f4 · ACCENT #2b684e</text>
+    <text x="20" y="135" class="sans" font-size="11.5" fill="#556a5d">清雅护眼 · 适合日间久读</text>
+  </g>
+
+  <!-- 3. Indigo / 黛蓝 -->
+  <g transform="translate(608, 0)">
+    <rect width="286" height="156" rx="12" fill="#f3f6fa" stroke="#ced8e4" stroke-width="1.5"/>
+    <circle cx="32" cy="40" r="14" fill="#2e5279"/>
+    <rect x="54" y="29" width="22" height="22" rx="4" fill="#ad3434"/>
+    <text x="65" y="44" class="serif" font-size="11" font-weight="700" fill="#fffaf2" text-anchor="middle">黛</text>
+    <text x="20" y="88" class="serif" font-size="22" font-weight="700" fill="#1a2533">黛蓝 · 潇湘远山</text>
+    <text x="20" y="114" class="mono" font-size="12" fill="#4b5a6c">BG #f3f6fa · ACCENT #2e5279</text>
+    <text x="20" y="135" class="sans" font-size="11.5" fill="#546578">沉静疏朗 · 适合长篇检索对照</text>
+  </g>
+
+  <!-- 4. Ink / 夜读 -->
+  <g transform="translate(912, 0)">
+    <rect width="288" height="156" rx="12" fill="#181715" stroke="#36332e" stroke-width="1.5"/>
+    <circle cx="32" cy="40" r="14" fill="#d88164"/>
+    <rect x="54" y="29" width="22" height="22" rx="4" fill="#e06c5c"/>
+    <text x="65" y="44" class="serif" font-size="11" font-weight="700" fill="#1a1412" text-anchor="middle">墨</text>
+    <text x="20" y="88" class="serif" font-size="22" font-weight="700" fill="#ece7de">夜读 · 松烟玄墨</text>
+    <text x="20" y="114" class="mono" font-size="12" fill="#aba397">BG #181715 · ACCENT #d88164</text>
+    <text x="20" y="135" class="sans" font-size="11.5" fill="#968e82">深炭低眩 · 对比度达 WCAG AA</text>
+  </g>
+</svg>
